@@ -1,7 +1,8 @@
-import { inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { IPoint, IRect, RectExtensions } from '../../_libs/f-2d';
 import { FMediator } from '../../_libs/f-mediator';
 import { FComponentsStore, INSTANCES } from '../../f-storage';
+import { debounceAnimationFrame, FChannelHub } from '../../reactivity';
 import { FNodeBase } from '../../f-node';
 import { FConnectionBase } from '../../f-connection-v2';
 import { FConnectorDirective, FSourceConnectorBase } from '../../f-connectors';
@@ -122,6 +123,7 @@ export class FA11yController {
   private readonly _dragContext = inject(FDraggableDataContext);
   private readonly _session = inject(FCreateConnectionSession);
   private readonly _announcer = inject(FA11yAnnouncer);
+  private readonly _destroyRef = inject(DestroyRef);
   private readonly _config: IFA11yResolvedConfig =
     inject(F_A11Y_CONFIG, { optional: true }) ?? F_DEFAULT_A11Y_CONFIG;
 
@@ -146,16 +148,14 @@ export class FA11yController {
 
   /** Called once by `FFlowComponent` after content init (browser only). */
   public initialize(): void {
-    this._disposers.push(
-      this._store.nodesChanges$.listen(() => {
+    // One O(N+M) semantics scan per frame instead of one per raw store
+    // notification — the same coalescing the minimap applies to these channels.
+    new FChannelHub(this._store.nodesChanges$, this._store.connectionsChanges$)
+      .pipe(debounceAnimationFrame())
+      .listen(this._destroyRef, () => {
         this._applySemantics();
         this._invalidateModes();
-      }),
-      this._store.connectionsChanges$.listen(() => {
-        this._applySemantics();
-        this._invalidateModes();
-      }),
-    );
+      });
     this._applySemantics();
 
     if (!this._config.keyboard) {
