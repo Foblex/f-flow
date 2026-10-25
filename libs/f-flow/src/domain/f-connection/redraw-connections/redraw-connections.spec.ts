@@ -11,6 +11,8 @@ import {
 import { FComponentsStore } from '../../../f-storage';
 import { FConnectorBase } from '../../../f-connectors';
 import { ConnectionRedrawState, IConnectionRedrawSession } from './models';
+import { MinimapNodeRects } from '../../minimap/minimap-node-rects';
+import { ViewportCullingPartitioner } from './culling/viewport-culling-partitioner';
 import { CompleteConnectionRedrawRequest } from './pipeline/complete-connection-redraw';
 import { RunConnectionRedrawSliceRequest } from './pipeline/run-connection-redraw-slice';
 import { StartConnectionRedrawRequest } from './pipeline/start-connection-redraw';
@@ -53,6 +55,8 @@ describe('RedrawConnections', () => {
     configureDiTest({
       providers: [
         RedrawConnections,
+        ViewportCullingPartitioner,
+        MinimapNodeRects,
         valueProvider(FMediator, mediator),
         valueProvider(FComponentsStore, store),
         valueProvider(ConnectionRedrawState, state),

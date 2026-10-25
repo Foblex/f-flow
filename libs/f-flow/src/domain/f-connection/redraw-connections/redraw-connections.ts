@@ -8,6 +8,7 @@ import { CompleteConnectionRedrawRequest } from './pipeline/complete-connection-
 import { RunConnectionRedrawSliceRequest } from './pipeline/run-connection-redraw-slice';
 import { StartConnectionRedrawRequest } from './pipeline/start-connection-redraw';
 import { ConnectionRedrawState, IConnectionRedrawSession } from './models';
+import { ViewportCullingPartitioner } from './culling/viewport-culling-partitioner';
 import { ShouldUseConnectionWorkerRequest } from './worker/should-use-connection-worker';
 import { StartConnectionWorkerRedrawRequest } from './worker/start-connection-worker-redraw';
 import { FConnectionBase } from '../../../f-connection-v2';
@@ -23,6 +24,7 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
   private readonly _mediator = inject(FMediator);
   private readonly _store = inject(FComponentsStore);
   private readonly _state = inject(ConnectionRedrawState);
+  private readonly _culling = inject(ViewportCullingPartitioner);
 
   public handle(_: RedrawConnectionsRequest): void {
     // While a (sliced or worker-async) pass is in flight, leave the scope
@@ -41,8 +43,13 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
 
     this._createMarkersForSnap();
 
-    const connections =
+    let connections =
       scope === null ? [...this._store.connections.getAll()] : this._connectionsTouching(scope);
+
+    if (this._store.isViewportCullingEnabled) {
+      connections = this._culling.partition(connections, scope === null);
+    }
+
     const connectorRectCache = new Map<string, IRoundedRect>();
 
     if (!connections.length) {

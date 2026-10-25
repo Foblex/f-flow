@@ -7,6 +7,8 @@ import {
   ApplyConnectionRender,
   AbandonConnectionRedraw,
   ApplyConnectionWorkerResult,
+  FlushDeferredConnections,
+  ViewportCullingPartitioner,
   BuildConnectionLine,
   BuildConnectionWorkerBatch,
   BuildConnectionWorkerPayloadItem,
@@ -52,6 +54,7 @@ import { BuildConnectionLineRequest } from './redraw-connections/shared/build-co
 import { BuildConnectionWorkerBatchRequest } from './redraw-connections/worker/build-connection-worker-batch/build-connection-worker-batch-request';
 import { BuildConnectionWorkerPayloadItemRequest } from './redraw-connections/worker/build-connection-worker-payload-item/build-connection-worker-payload-item-request';
 import { AbandonConnectionRedrawRequest } from './redraw-connections/pipeline/abandon-connection-redraw/abandon-connection-redraw-request';
+import { FlushDeferredConnectionsRequest } from './redraw-connections/culling/flush-deferred-connections-request';
 import { CompleteConnectionRedrawRequest } from './redraw-connections/pipeline/complete-connection-redraw/complete-connection-redraw-request';
 import { CreateConnectionMarkersRequest } from './create-connection-markers/create-connection-markers-request';
 import { DisableConnectionWorkerRequest } from './redraw-connections/worker/disable-connection-worker/disable-connection-worker-request';
@@ -107,6 +110,8 @@ export const F_CONNECTION_FEATURES = [
   fExecution(EnsureConnectionWorkerRequest, EnsureConnectionWorker),
   fExecution(HandleConnectionWorkerMessageRequest, HandleConnectionWorkerMessage),
   fExecution(AbandonConnectionRedrawRequest, AbandonConnectionRedraw),
+  fExecution(FlushDeferredConnectionsRequest, FlushDeferredConnections),
+  ViewportCullingPartitioner,
   fExecution(IsConnectionRedrawCurrentRequest, IsConnectionRedrawCurrent),
   fExecution(IsConnectionWorkerEnabledRequest, IsConnectionWorkerEnabled),
   fExecution(MarkConnectionConnectorsAsConnectedRequest, MarkConnectionConnectorsAsConnected),

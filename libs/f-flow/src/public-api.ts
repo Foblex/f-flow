@@ -19,6 +19,7 @@ export * from './plugins/interaction';
 export * from './plugins/layout';
 export * from './plugins/snapping';
 export * from './plugins/state';
+export * from './plugins/viewport-culling';
 
 export * from './provide-f-flow';
 

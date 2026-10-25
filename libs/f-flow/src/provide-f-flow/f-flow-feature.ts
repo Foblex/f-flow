@@ -5,6 +5,7 @@ import { Provider } from '@angular/core';
  */
 export enum EFFlowFeatureKind {
   INITIAL_VIEW = 'initial-view',
+  VIEWPORT_CULLING = 'viewport-culling',
   REFLOW_ON_RESIZE = 'reflow-on-resize',
   CANVAS = 'canvas',
   CONTROL_SCHEME = 'control-scheme',

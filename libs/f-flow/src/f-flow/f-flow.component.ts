@@ -13,6 +13,7 @@ import {
   OnDestroy,
   OnInit,
   output,
+  untracked,
   ViewEncapsulation,
 } from '@angular/core';
 import { F_FLOW, FFlowBase } from './f-flow-base';
@@ -34,6 +35,7 @@ import {
   NotifyFullRenderedRequest,
   NotifyNodesRenderedRequest,
   QueueConnectionRedrawRequest,
+  FlushDeferredConnectionsRequest,
   RedrawConnectionsRequest,
   RemoveFlowFromStoreRequest,
   RenderLifecycleState,
@@ -52,13 +54,21 @@ import {
   FComponentsStore,
   F_STORAGE_PROVIDERS,
   ListenConnectionsChangesRequest,
+  ListenTransformChangesRequest,
 } from '../f-storage';
 import { BrowserService } from '../_libs/f-platform';
-import { afterNextPaint, FChannelHub, notifyOnStart, takeOne } from '../reactivity';
+import {
+  afterNextPaint,
+  debounceAnimationFrame,
+  FChannelHub,
+  notifyOnStart,
+  takeOne,
+} from '../reactivity';
 import { ConnectionBehaviourBuilder, ConnectionLineBuilder } from '../f-connection-v2';
 import { F_CACHE_OPTIONS } from '../f-cache';
 import { F_FLOW_CONFIG } from '../provide-f-flow';
 import { F_INITIAL_VIEW } from '../plugins/initial-view';
+import { F_VIEWPORT_CULLING } from '../plugins/viewport-culling';
 import { F_REFLOW_PROVIDERS } from '../plugins/layout/f-reflow-on-resize';
 import { FA11yAnnouncer, FA11yController } from '../plugins/a11y';
 import { FFlowStateController } from '../plugins/state';
@@ -129,6 +139,17 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     transform: booleanAttribute,
   });
 
+  /**
+   * Enables viewport culling without `provideFFlow(withViewportCulling())`: connection
+   * passes render only the connections whose endpoint nodes intersect the inflated
+   * viewport, deferring the rest until panning or zooming reveals them. When bound,
+   * the input takes priority over the provider feature in both directions; left
+   * unbound, the provider decides.
+   */
+  public fCulling = input<boolean | undefined, unknown>(undefined, {
+    transform: booleanAttribute,
+  });
+
   public override readonly hostElement = inject(ElementRef).nativeElement;
 
   public override fNodesRendered = output<string>();
@@ -152,6 +173,8 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     this._hideUntilInitialView();
     this._listenNodesChanges();
     this._listenConnectionsChanges();
+    this._listenCullingChanges();
+    this._listenTransformChangesForCulling();
     this._a11y.initialize();
     this._flowState.initialize();
     this._warnWhenHostHasNoHeight();
@@ -184,6 +207,36 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
       },
       { injector: this._injector },
     );
+  }
+
+  private readonly _isCullingProvided = inject(F_VIEWPORT_CULLING, { optional: true }) ?? false;
+
+  private _listenCullingChanges(): void {
+    effect(
+      () => {
+        // the input, when bound, overrides the provider feature; unbound, the provider decides
+        const isActive = this.fCulling() ?? this._isCullingProvided;
+        const wasActive = this._componentsStore.isViewportCullingEnabled;
+        this._componentsStore.isViewportCullingEnabled = isActive;
+        if (wasActive && !isActive) {
+          untracked(() => this._mediator.execute(new FlushDeferredConnectionsRequest(true)));
+        }
+      },
+      { injector: this._injector },
+    );
+  }
+
+  /** Flushes culled connections the transform just revealed, one check per frame. */
+  private _listenTransformChangesForCulling(): void {
+    this._mediator
+      .execute(new ListenTransformChangesRequest())
+      .pipe(debounceAnimationFrame())
+      .listen(this._destroyRef, () => {
+        if (!this._componentsStore.isViewportCullingEnabled) {
+          return;
+        }
+        this._mediator.execute(new FlushDeferredConnectionsRequest());
+      });
   }
 
   private _emptyBootstrapGraceTimer: ReturnType<typeof setTimeout> | null = null;

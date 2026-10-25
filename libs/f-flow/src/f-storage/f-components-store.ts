@@ -136,6 +136,9 @@ export class FComponentsStore {
 
   public fDraggable: FDraggableBase | undefined;
 
+  /** Synced by `FFlowComponent` from the `fCulling` input / `withViewportCulling()`. */
+  public isViewportCullingEnabled = false;
+
   private _isNodesNotifyScheduled = false;
   private _isConnectionsNotifyScheduled = false;
 

@@ -5,6 +5,7 @@ import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { FComponentsStore } from '../../../f-storage';
 import { FDraggableDataContext } from '../../../f-draggable';
 import { GetNormalizedElementRectRequest } from '../../get-normalized-element-rect';
+import { FlushDeferredConnectionsRequest } from '../../f-connection/redraw-connections/culling/flush-deferred-connections-request';
 import { FConnectionBase } from '../../../f-connection-v2';
 
 /**
@@ -26,6 +27,12 @@ export class CalculateSelectableItems implements IExecution<void, ICanBeSelected
   }
 
   public handle(): ICanBeSelectedElementAndRect[] {
+    // connection rects are measured from their rendered paths, so connections
+    // deferred by viewport culling must draw first
+    if (this._store.isViewportCullingEnabled) {
+      this._mediator.execute(new FlushDeferredConnectionsRequest(true));
+    }
+
     return [...this._nodeRects(), ...this._connectionRects()].filter((x) => {
       return !this._dragContext.selectedItems.includes(x.element);
     });

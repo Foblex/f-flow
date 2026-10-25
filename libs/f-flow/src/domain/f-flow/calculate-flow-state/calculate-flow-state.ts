@@ -6,6 +6,7 @@ import { FComponentsStore } from '../../../f-storage';
 import { FGroupDirective, FNodeDirective } from '../../../f-node';
 import { IPoint, ITransformModel, PointExtensions } from '../../../_libs/f-2d';
 import { CalculateNodesStateRequest } from './calculate-nodes-state';
+import { FlushDeferredConnectionsRequest } from '../../f-connection/redraw-connections/culling/flush-deferred-connections-request';
 import { CalculateConnectionsStateRequest } from './calculate-connections-state';
 import { FCanvasBase } from '../../../f-canvas';
 
@@ -30,6 +31,12 @@ export class CalculateFlowState implements IExecution<CalculateFlowStateRequest,
   }
 
   public handle({ measuredSize }: CalculateFlowStateRequest): IFFlowState {
+    // connections deferred by viewport culling carry unresolved sides until
+    // they render; the exported state must reflect the rendered graph
+    if (this._store.isViewportCullingEnabled) {
+      this._mediator.execute(new FlushDeferredConnectionsRequest(true));
+    }
+
     return {
       position: this._canvasPosition,
       scale: this._canvas.transform.scale,
