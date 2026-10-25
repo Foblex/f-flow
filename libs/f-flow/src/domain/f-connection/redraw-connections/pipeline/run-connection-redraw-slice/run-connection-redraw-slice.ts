@@ -1,10 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { FMediator, IExecution } from '../../../../../_libs/f-mediator';
 import { BrowserService } from '../../../../../_libs/f-platform';
+import { IRoundedRect } from '../../../../../_libs/f-2d';
+import { FConnectionBase } from '../../../../../f-connection-v2';
 import { CompleteConnectionRedrawRequest } from '../complete-connection-redraw';
 import { IsConnectionRedrawCurrentRequest } from '../is-connection-redraw-current';
 import { RenderConnectionRequest } from '../../main-thread/render-connection';
 import { ApplyConnectionWorkerResultRequest } from '../../worker/apply-connection-worker-result';
+import { ResolveConnectionGeometryRequest } from '../../shared/resolve-connection-geometry';
 import { IConnectionRedrawSession } from '../../models';
 import { RunConnectionRedrawSliceRequest } from './run-connection-redraw-slice-request';
 
@@ -26,6 +29,10 @@ export class RunConnectionRedrawSlice implements IExecution<RunConnectionRedrawS
   }: RunConnectionRedrawSliceRequest): void {
     if (!this._isCurrent(session)) {
       return;
+    }
+
+    if (!batchItems) {
+      this._premeasureSlice(connections, cache, startIndex);
     }
 
     const sliceStart = this._now();
@@ -76,6 +83,25 @@ export class RunConnectionRedrawSlice implements IExecution<RunConnectionRedrawS
         ),
       ),
     );
+  }
+
+  /**
+   * The worker path measures the whole batch before any write; this fallback
+   * used to measure each connection right before writing it, so every
+   * cache-missed endpoint read after the slice's first path write forced a
+   * synchronous layout. Resolving the slice window's geometry up front fills
+   * the per-pass rect cache while layout is still clean, leaving the render
+   * loop with writes only.
+   */
+  private _premeasureSlice(
+    connections: FConnectionBase[],
+    cache: Map<string, IRoundedRect>,
+    startIndex: number,
+  ): void {
+    const end = Math.min(connections.length, startIndex + CONNECTIONS_PER_SLICE_LIMIT);
+    for (let index = startIndex; index < end; index++) {
+      this._mediator.execute(new ResolveConnectionGeometryRequest(connections[index], cache));
+    }
   }
 
   private _isCurrent(session: IConnectionRedrawSession): boolean {
