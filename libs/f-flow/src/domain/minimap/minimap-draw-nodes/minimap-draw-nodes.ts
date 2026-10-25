@@ -12,6 +12,8 @@ interface IMinimapNodeEntry {
   element: SVGRectElement;
   lastRect: IRect;
   lastClassName: string;
+  lastSelected: boolean | null;
+  lastMinimapClasses: string[] | string | null;
 }
 
 /**
@@ -54,6 +56,8 @@ export class MinimapDrawNodes implements IExecution<MinimapDrawNodesRequest, voi
         element: createSVGElement('rect', this._browser) as SVGRectElement,
         lastRect: RectExtensions.initialize(NaN, NaN),
         lastClassName: '',
+        lastSelected: null,
+        lastMinimapClasses: null,
       };
       this._entries.set(node, entry);
     }
@@ -64,10 +68,19 @@ export class MinimapDrawNodes implements IExecution<MinimapDrawNodesRequest, voi
       entry.lastRect = rect;
     }
 
-    const className = this._className(node);
-    if (className !== entry.lastClassName) {
-      entry.element.setAttribute('class', className);
-      entry.lastClassName = className;
+    // The class string is only rebuilt when its inputs changed; building the
+    // array + join per node per frame dominated pure pan/zoom frames.
+    const isSelected = node.isSelected();
+    const minimapClasses = node.fMinimapClass();
+    if (isSelected !== entry.lastSelected || minimapClasses !== entry.lastMinimapClasses) {
+      entry.lastSelected = isSelected;
+      entry.lastMinimapClasses = minimapClasses;
+
+      const className = this._className(node, isSelected, minimapClasses);
+      if (className !== entry.lastClassName) {
+        entry.element.setAttribute('class', className);
+        entry.lastClassName = className;
+      }
     }
 
     // Also self-heals after an external clear() (e.g. the render-limit bailout).
@@ -86,23 +99,21 @@ export class MinimapDrawNodes implements IExecution<MinimapDrawNodesRequest, voi
     }
   }
 
-  private _className(node: FNodeBase): string {
+  private _className(
+    node: FNodeBase,
+    isSelected: boolean,
+    minimapClasses: string[] | string,
+  ): string {
     const parts = [
       'f-component',
       node instanceof FNodeDirective ? 'f-minimap-node' : 'f-minimap-group',
-      ...this._minimapClasses(node),
+      ...(Array.isArray(minimapClasses) ? minimapClasses : [minimapClasses]),
     ];
-    if (node.isSelected()) {
+    if (isSelected) {
       parts.push('f-selected');
     }
 
     return parts.join(' ');
-  }
-
-  private _minimapClasses(node: FNodeBase): string[] {
-    const classes = node.fMinimapClass();
-
-    return Array.isArray(classes) ? classes : [classes];
   }
 
   private _isSameRect(a: IRect, b: IRect): boolean {
