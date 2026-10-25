@@ -36,6 +36,7 @@ import {
   QueueConnectionRedrawRequest,
   RedrawConnectionsRequest,
   RemoveFlowFromStoreRequest,
+  RenderLifecycleState,
   RunDevDiagnosticsRequest,
   ResetRenderLifecycleRequest,
   SelectAllRequest,
@@ -103,6 +104,7 @@ const DEV_DIAGNOSTICS_SETTLE_MS = 120;
 export class FFlowComponent extends FFlowBase implements OnInit, AfterContentInit, OnDestroy {
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _mediator = inject(FMediator);
+  private readonly _renderLifecycle = inject(RenderLifecycleState);
   private readonly _browser = inject(BrowserService);
   private readonly _componentsStore = inject(FComponentsStore);
   private readonly _cache = inject(F_CACHE_OPTIONS);
@@ -304,6 +306,19 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
       .execute(new ListenConnectionsChangesRequest())
       // .pipe(afterNextPaint()) // Removed: caused ~32ms lag on connection redraw. 1ms debounce from ListenConnectionsChanges is sufficient.
       .listen(this._destroyRef, () => {
+        // Plain bootstrap emits connections changes three times before nodes
+        // are rendered (registrations, the ResizeObserver burst, the nodes
+        // pass): measuring and rendering on the first two is duplicate work,
+        // so passes wait for the nodes pass's own full-scope emit. Progressive
+        // (fVirtualFor) mounting is exempt — its per-chunk passes are scoped
+        // to the chunk and keep connections appearing alongside their nodes.
+        if (
+          !this._renderLifecycle.isNodesRendered &&
+          !this._componentsStore.hasPendingProgressiveRender
+        ) {
+          return;
+        }
+
         if (this._mediator.execute(new IsDragStartedRequest())) {
           return;
         }
