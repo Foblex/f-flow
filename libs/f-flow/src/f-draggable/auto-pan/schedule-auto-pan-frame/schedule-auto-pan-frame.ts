@@ -59,7 +59,7 @@ export class ScheduleAutoPanFrame implements IExecution<ScheduleAutoPanFrameRequ
 
     return calculateAutoPanDelta(
       pointerPosition,
-      flowHost.getBoundingClientRect(),
+      this._dragContext.getHostClientRect(flowHost),
       this._edgeThreshold(),
       this._speed(),
       this._acceleration(),

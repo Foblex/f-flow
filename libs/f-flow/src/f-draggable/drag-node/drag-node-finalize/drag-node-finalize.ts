@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { DragNodeFinalizeRequest } from './drag-node-finalize-request';
-import { IPoint, Point } from '../../../_libs/f-2d';
+import { IPoint, Point, PointExtensions } from '../../../_libs/f-2d';
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { FComponentsStore } from '../../../f-storage';
 import { FDraggableDataContext } from '../../f-draggable-data-context';
@@ -39,8 +39,10 @@ export class DragNodeFinalize implements IExecution<DragNodeFinalizeRequest, voi
   }
 
   private _buildDragDelta(pointerPosition: IPoint): Point {
+    const hostRect = this._dragSession.getHostClientRect(this._store.flowHost);
+
     return Point.fromPoint(pointerPosition)
-      .elementTransform(this._store.flowHost)
+      .sub(PointExtensions.initialize(hostRect.left, hostRect.top))
       .div(this._dragSession.onPointerDownScale)
       .sub(this._dragSession.onPointerDownPosition);
   }
