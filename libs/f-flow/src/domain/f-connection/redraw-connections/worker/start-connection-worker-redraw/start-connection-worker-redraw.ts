@@ -6,6 +6,14 @@ import { BuildConnectionWorkerBatchRequest } from '../build-connection-worker-ba
 import { RunConnectionWorkerBatchRequest } from '../run-connection-worker-batch';
 import { StartConnectionWorkerRedrawRequest } from './start-connection-worker-redraw-request';
 
+/**
+ * Below this many worker-computable items the round trip costs more than it
+ * saves: the payload is structured-cloned both ways and rendering waits for at
+ * least one task boundary, while the offloaded math is microseconds. Small
+ * batches render synchronously from the already-measured geometry instead.
+ */
+const MIN_WORKER_BATCH_SIZE = 300;
+
 @Injectable()
 export class StartConnectionWorkerRedraw implements IExecution<
   StartConnectionWorkerRedrawRequest,
@@ -15,7 +23,7 @@ export class StartConnectionWorkerRedraw implements IExecution<
 
   public handle({ connections, cache, session }: StartConnectionWorkerRedrawRequest): void {
     const batch = this._mediator.execute(new BuildConnectionWorkerBatchRequest(connections, cache));
-    if (!batch.payload.length) {
+    if (batch.payload.length < MIN_WORKER_BATCH_SIZE) {
       this._mediator.execute(
         new RunConnectionRedrawSliceRequest(connections, cache, 0, session, batch.items),
       );

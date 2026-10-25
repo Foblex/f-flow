@@ -107,9 +107,12 @@ describe('FConnection style scoping', () => {
     const marker = document.querySelector('.probe-marker') as SVGSVGElement;
 
     expect(marker).withContext('projected marker exists').toBeTruthy();
+    // Small batches now render synchronously (no worker round trip), so by
+    // assertion time the marker pipeline has wrapped the projected svg into a
+    // defs <marker>; previously the spec observed the pre-render projection.
     expect(marker.parentElement?.tagName.toLowerCase())
-      .withContext('marker is projected inside the root svg')
-      .toBe('svg');
+      .withContext('marker is consumed into the connection defs')
+      .toBe('marker');
     expect(marker.matches('f-connection > svg'))
       .withContext('the own-svg rule must not match svg[fMarker]')
       .toBe(false);
