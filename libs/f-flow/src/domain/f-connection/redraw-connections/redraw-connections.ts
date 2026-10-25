@@ -4,6 +4,7 @@ import { RedrawConnectionsRequest } from './redraw-connections-request';
 import { FComponentsStore, IConnectionsDirtyScope } from '../../../f-storage';
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { CreateConnectionMarkersRequest } from '../create-connection-markers';
+import { AbandonConnectionRedrawRequest } from './pipeline/abandon-connection-redraw';
 import { CompleteConnectionRedrawRequest } from './pipeline/complete-connection-redraw';
 import { RunConnectionRedrawSliceRequest } from './pipeline/run-connection-redraw-slice';
 import { StartConnectionRedrawRequest } from './pipeline/start-connection-redraw';
@@ -39,29 +40,36 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
     const scope = this._store.takeConnectionsDirtyScope();
     const session = this._mediator.execute(new StartConnectionRedrawRequest(scope === null));
 
-    this._createMarkersForCreate();
+    try {
+      this._createMarkersForCreate();
 
-    this._createMarkersForSnap();
+      this._createMarkersForSnap();
 
-    let connections =
-      scope === null ? [...this._store.connections.getAll()] : this._connectionsTouching(scope);
+      let connections =
+        scope === null ? [...this._store.connections.getAll()] : this._connectionsTouching(scope);
 
-    if (this._store.isViewportCullingEnabled) {
-      connections = this._culling.partition(connections, scope === null);
-    }
+      if (this._store.isViewportCullingEnabled) {
+        connections = this._culling.partition(connections, scope === null);
+      }
 
-    const connectorRectCache = new Map<string, IRoundedRect>();
+      const connectorRectCache = new Map<string, IRoundedRect>();
 
-    if (!connections.length) {
-      this._mediator.execute(new CompleteConnectionRedrawRequest(session));
+      if (!connections.length) {
+        this._mediator.execute(new CompleteConnectionRedrawRequest(session));
 
-      return;
-    }
+        return;
+      }
 
-    if (this._shouldUseConnectionWorker(connections.length)) {
-      this._redrawUsingWorker(connections, connectorRectCache, session);
-    } else {
-      this._redrawWithoutWorker(connections, connectorRectCache, session);
+      if (this._shouldUseConnectionWorker(connections.length)) {
+        this._redrawUsingWorker(connections, connectorRectCache, session);
+      } else {
+        this._redrawWithoutWorker(connections, connectorRectCache, session);
+      }
+    } catch (error) {
+      // the gate releases only on completion — a throw between beginRender and
+      // the dispatched slices would otherwise block every later pass
+      this._mediator.execute(new AbandonConnectionRedrawRequest(session));
+      throw error;
     }
   }
 

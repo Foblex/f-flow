@@ -35,7 +35,12 @@ export class RunConnectionRedrawSlice implements IExecution<RunConnectionRedrawS
     }
 
     if (!batchItems) {
-      this._premeasureSlice(connections, cache, startIndex);
+      try {
+        this._premeasureSlice(connections, cache, startIndex);
+      } catch {
+        // measurement of one window must not wedge the pass (see the render
+        // catch below); the per-connection resolve retries inside the loop
+      }
     }
 
     const sliceStart = this._now();

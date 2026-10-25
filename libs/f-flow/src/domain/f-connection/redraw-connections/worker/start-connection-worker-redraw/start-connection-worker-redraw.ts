@@ -26,7 +26,15 @@ export class StartConnectionWorkerRedraw implements IExecution<
   private readonly _mediator = inject(FMediator);
 
   public handle({ connections, cache, session }: StartConnectionWorkerRedrawRequest): void {
-    const batch = this._mediator.execute(new BuildConnectionWorkerBatchRequest(connections, cache));
+    let batch;
+    try {
+      batch = this._mediator.execute(new BuildConnectionWorkerBatchRequest(connections, cache));
+    } catch (error) {
+      // the synchronous measure block runs after beginRender — release the
+      // pass gate before surfacing the failure
+      this._mediator.execute(new AbandonConnectionRedrawRequest(session));
+      throw error;
+    }
     if (batch.payload.length < MIN_WORKER_BATCH_SIZE) {
       this._mediator.execute(
         new RunConnectionRedrawSliceRequest(connections, cache, 0, session, batch.items),

@@ -392,6 +392,10 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
 
   public reset(): void {
     this._mediator.execute(new ResetRenderLifecycleRequest());
+    // re-run the nodes pass: connection passes wait for isNodesRendered, which
+    // the reset just cleared — without a node emit the gate would eat every
+    // later connection notify until an unrelated node change
+    this._componentsStore.emitNodeChanges();
   }
 
   public getNodesBoundingBox(): IRect | null {

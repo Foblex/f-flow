@@ -135,10 +135,13 @@ export class FVirtualFor<T> implements OnChanges, OnDestroy {
 
   private _renderWindow(): void {
     // a window recompute supersedes any still-running mount pump; the new
-    // entering list re-includes whatever that pump had not mounted yet
+    // entering list re-includes whatever that pump had not mounted yet. The
+    // cancelled pump never reaches its own finish, so close the progressive
+    // window here — leaving it open would gate the nodes pass forever.
     if (this._rafId !== null) {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;
+      this._finishProgressiveRender();
     }
 
     const store = this._componentsStore;
