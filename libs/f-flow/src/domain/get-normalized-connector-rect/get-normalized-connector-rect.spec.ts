@@ -78,7 +78,7 @@ describe('get-normalized-connector-rect', () => {
       execution.handle(new GetNormalizedConnectorRectRequest(element));
       expect(spy).toHaveBeenCalledTimes(1);
 
-      store.emitConnectionChanges();
+      store.bumpNodesGeometryRevision();
       execution.handle(new GetNormalizedConnectorRectRequest(element));
       expect(spy).toHaveBeenCalledTimes(2);
     });

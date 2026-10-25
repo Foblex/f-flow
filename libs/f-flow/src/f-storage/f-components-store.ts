@@ -39,9 +39,12 @@ export class FComponentsStore {
    */
   public hasPendingNodesPassAfterDrag = false;
   private _nodesRevision = 0;
+  private _nodesGeometryRevision = 0;
 
   public readonly progressiveRenderChanges$ = new FChannel();
   private _pendingProgressiveRenderCount = 0;
+
+  private _flowHostClientRect: DOMRect | null = null;
 
   public get connectionsRevision(): number {
     return this._connectionsRevision;
@@ -57,6 +60,35 @@ export class FComponentsStore {
 
   public get nodesRevision(): number {
     return this._nodesRevision;
+  }
+
+  /**
+   * Bumped when a node's rendered geometry genuinely changed (the per-node
+   * resize/state path), unlike `connectionsRevision`, which every emit bumps.
+   * Caches keyed to it survive redraw passes that moved nothing.
+   */
+  public get nodesGeometryRevision(): number {
+    return this._nodesGeometryRevision;
+  }
+
+  public bumpNodesGeometryRevision(): void {
+    this._nodesGeometryRevision++;
+  }
+
+  /**
+   * One layout read of the flow host per synchronous pass: connector and node
+   * measurements all need the host origin, and re-reading it per element makes
+   * each measurement a potential forced layout. The rect is held for the
+   * current task only — a microtask drops it, so a stale value cannot survive
+   * into a later frame.
+   */
+  public getFlowHostClientRect(): DOMRect {
+    if (!this._flowHostClientRect) {
+      this._flowHostClientRect = this.flowHost.getBoundingClientRect();
+      queueMicrotask(() => (this._flowHostClientRect = null));
+    }
+
+    return this._flowHostClientRect;
   }
 
   public get hasPendingProgressiveRender(): boolean {

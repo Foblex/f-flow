@@ -1,7 +1,7 @@
 import { afterNextRender, inject, Injectable, Injector } from '@angular/core';
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { UpdateNodeWhenStateOrSizeChangedRequest } from './update-node-when-state-or-size-changed-request';
-import { EmitConnectionsChangesRequest } from '../../../f-storage';
+import { EmitConnectionsChangesRequest, FComponentsStore } from '../../../f-storage';
 import { FChannelHub, FResizeChannel } from '../../../reactivity';
 import { FitToChildNodesAndGroupsRequest } from '../fit-to-child-nodes-and-groups';
 import { IsDragStartedRequest } from '../../f-draggable';
@@ -24,6 +24,7 @@ export class UpdateNodeWhenStateOrSizeChanged implements IExecution<
   void
 > {
   private readonly _mediator = inject(FMediator);
+  private readonly _store = inject(FComponentsStore);
   private readonly _reflowOrchestrator = inject(FReflowOrchestrator);
   private readonly _injector = inject(Injector);
 
@@ -38,6 +39,7 @@ export class UpdateNodeWhenStateOrSizeChanged implements IExecution<
     new FChannelHub(new FResizeChannel(hostElement), stateChanges)
       // .pipe(afterNextPaint()) // Removed: caused ~32ms lag on resize/toggle. Debounce is sufficient for DOM stability.
       .listen(destroyRef, () => {
+        this._store.bumpNodesGeometryRevision();
         // Scoped: a single node's resize/state change only needs its own
         // connections redrawn, not a whole-graph pass.
         this._mediator.execute(new EmitConnectionsChangesRequest(nodeOrGroup.fId()));

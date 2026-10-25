@@ -33,7 +33,7 @@ export class MinimapNodeRects {
 
   /** Drops stale cached sizes when any node resized since the last pass. */
   public ensureFresh(): void {
-    const revision = this._store.connectionsRevision;
+    const revision = this._store.nodesGeometryRevision;
     if (revision !== this._sizesRevision) {
       this._sizesRevision = revision;
       this._sizes = new WeakMap();
