@@ -15,11 +15,12 @@ export class AttachSourceConnectionDragHandlersToNodeRequest {
      * Connectors considered "target side" for connections (previously: inputIds).
      * These are target connector ids that are within current drag selection.
      */
-    public readonly targetIds: string[],
+    public readonly targetIds: ReadonlySet<string>,
 
     /**
-     * Shared pool to reuse already created handlers for the same connection.
+     * Shared pool to reuse already created handlers for the same connection,
+     * keyed by connection id.
      */
-    public readonly handlerPool: DragNodeConnectionHandlerBase[],
+    public readonly handlerPool: Map<string, DragNodeConnectionHandlerBase>,
   ) {}
 }
