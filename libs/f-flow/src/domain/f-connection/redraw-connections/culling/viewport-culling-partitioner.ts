@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { IRect, RectExtensions } from '../../../../_libs/f-2d';
+import { IRect } from '../../../../_libs/f-2d';
+import { calculateInflatedFlowViewport } from '../../../../utils';
 import { FComponentsStore } from '../../../../f-storage';
 import { FConnectionBase } from '../../../../f-connection-v2';
 import { findSourceConnector, findTargetConnector } from '../../../../f-connectors';
@@ -50,18 +51,10 @@ export class ViewportCullingPartitioner {
 
   /** Inflated viewport in flow coordinates; null when the host has no size. */
   public resolveViewport(): IRect | null {
-    const hostRect = this._store.getFlowHostClientRect();
-    if (!hostRect.width || !hostRect.height) {
-      return null;
-    }
-
-    const { scale, position, scaledPosition } = this._store.transform;
-    const width = hostRect.width / scale;
-    const height = hostRect.height / scale;
-    const x = -(position.x + scaledPosition.x) / scale;
-    const y = -(position.y + scaledPosition.y) / scale;
-
-    return RectExtensions.initialize(x - width / 2, y - height / 2, width * 2, height * 2);
+    return calculateInflatedFlowViewport(
+      this._store.getFlowHostClientRect(),
+      this._store.transform,
+    );
   }
 
   public isConnectionInViewport(connection: FConnectionBase, viewport: IRect): boolean {
