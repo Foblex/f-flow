@@ -12,6 +12,8 @@ export class AddConnectionToStore implements IExecution<AddConnectionToStoreRequ
 
   public handle({ connection }: AddConnectionToStoreRequest): void {
     this._store.connections.add(connection);
-    this._store.emitConnectionChanges();
+    // Only the new connection needs rendering; during a progressive mount this
+    // keeps each chunk from re-running a pass over everything added so far.
+    this._store.emitConnectionChanges(undefined, connection.fId());
   }
 }

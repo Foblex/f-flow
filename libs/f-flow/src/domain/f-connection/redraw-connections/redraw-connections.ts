@@ -1,7 +1,7 @@
 import { IRoundedRect } from '../../../_libs/f-2d';
 import { inject, Injectable } from '@angular/core';
 import { RedrawConnectionsRequest } from './redraw-connections-request';
-import { FComponentsStore } from '../../../f-storage';
+import { FComponentsStore, IConnectionsDirtyScope } from '../../../f-storage';
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { CreateConnectionMarkersRequest } from '../create-connection-markers';
 import { CompleteConnectionRedrawRequest } from './pipeline/complete-connection-redraw';
@@ -25,7 +25,16 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
   private readonly _state = inject(ConnectionRedrawState);
 
   public handle(_: RedrawConnectionsRequest): void {
-    const scope = this._resolveScope();
+    // While a (sliced or worker-async) pass is in flight, leave the scope
+    // accumulating in the store: CompleteConnectionRedraw runs one follow-up
+    // pass over it. Aborting the running pass and escalating to a full redraw
+    // starved the tail under steady scoped emits — connections beyond the
+    // first slices never drew until the stream stopped.
+    if (!this._state.isPassCompleted) {
+      return;
+    }
+
+    const scope = this._store.takeConnectionsDirtyScope();
     const session = this._mediator.execute(new StartConnectionRedrawRequest(scope === null));
 
     this._createMarkersForCreate();
@@ -49,29 +58,18 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
     }
   }
 
-  /**
-   * A pass narrowed to the nodes whose geometry actually changed (single-node
-   * resizes/state changes); `null` = redraw everything. Escalates to a full
-   * pass while a previous pass is still in flight, because starting a new
-   * session aborts the running one mid-slice.
-   */
-  private _resolveScope(): ReadonlySet<string> | null {
-    const scope = this._store.takeConnectionsDirtyScope();
-    if (scope === null || !this._state.isPassCompleted) {
-      return null;
-    }
-
-    return scope;
-  }
-
-  private _connectionsTouching(nodeIds: ReadonlySet<string>): FConnectionBase[] {
-    if (!nodeIds.size) {
+  private _connectionsTouching(scope: IConnectionsDirtyScope): FConnectionBase[] {
+    if (!scope.nodeIds.size && !scope.connectionIds.size) {
       return [];
     }
 
     const hierarchyDirtyCache = new Map<string, boolean>();
 
     return this._store.connections.getAll().filter((connection) => {
+      if (scope.connectionIds.has(connection.fId())) {
+        return true;
+      }
+
       const source = findSourceConnector(this._store, connection.sourceId());
       const target = findTargetConnector(this._store, connection.targetId());
       // Unresolved endpoints keep full-pass behavior for this connection.
@@ -80,8 +78,8 @@ export class RedrawConnections implements IExecution<RedrawConnectionsRequest, v
       }
 
       return (
-        this._isNodeHierarchyDirty(source.fNodeId, nodeIds, hierarchyDirtyCache) ||
-        this._isNodeHierarchyDirty(target.fNodeId, nodeIds, hierarchyDirtyCache)
+        this._isNodeHierarchyDirty(source.fNodeId, scope.nodeIds, hierarchyDirtyCache) ||
+        this._isNodeHierarchyDirty(target.fNodeId, scope.nodeIds, hierarchyDirtyCache)
       );
     });
   }

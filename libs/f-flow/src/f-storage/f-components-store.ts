@@ -18,6 +18,12 @@ import { FMagneticRectsBase } from '../plugins/snapping/f-magnetic-rects';
 import { FMinimapBase } from '../f-minimap';
 import { FAutoPanBase } from '../f-auto-pan';
 
+/** Accumulated redraw scope: connections touching `nodeIds` plus `connectionIds` themselves. */
+export interface IConnectionsDirtyScope {
+  nodeIds: ReadonlySet<string>;
+  connectionIds: ReadonlySet<string>;
+}
+
 @Injectable()
 export class FComponentsStore {
   public readonly transformChanges$ = new FChannel();
@@ -154,19 +160,37 @@ export class FComponentsStore {
 
   /**
    * Node ids whose connections need a redraw; `null` means "everything".
-   * Only the single-node resize/state path narrows the scope — every other
-   * emitter keeps today's full-redraw semantics.
+   * Narrowed by the per-node resize/state path and, via `dirtyConnectionId`,
+   * by the per-connection emitters (input changes, add, content, waypoints) —
+   * an emitter that cannot name its change keeps full-redraw semantics.
    */
   private _dirtyConnectionNodeIds: Set<string> | null = null;
+  private _dirtyConnectionIds = new Set<string>();
 
-  public emitConnectionChanges(dirtyNodeId?: string): void {
-    if (dirtyNodeId === undefined) {
+  public emitConnectionChanges(dirtyNodeId?: string, dirtyConnectionId?: string): void {
+    if (dirtyNodeId === undefined && dirtyConnectionId === undefined) {
       this._dirtyConnectionNodeIds = null;
-    } else {
-      this._dirtyConnectionNodeIds?.add(dirtyNodeId);
+    } else if (this._dirtyConnectionNodeIds) {
+      // a pending full pass (null) already covers any narrower scope
+      if (dirtyNodeId !== undefined) {
+        this._dirtyConnectionNodeIds.add(dirtyNodeId);
+      }
+      if (dirtyConnectionId !== undefined) {
+        this._dirtyConnectionIds.add(dirtyConnectionId);
+      }
     }
 
     this._connectionsRevision++;
+    this.notifyConnectionsChanges();
+  }
+
+  /**
+   * Schedules one coalesced `connectionsChanges$` notification without touching
+   * the revision or the dirty scope. Besides the emit tail, the redraw
+   * completion hook uses it to flush a scope that accumulated while a pass was
+   * in flight — through the regular listener, so its drag/animation gates hold.
+   */
+  public notifyConnectionsChanges(): void {
     if (this._isConnectionsNotifyScheduled) {
       return;
     }
@@ -178,11 +202,22 @@ export class FComponentsStore {
   }
 
   /** Returns the accumulated scope and starts collecting a fresh one. */
-  public takeConnectionsDirtyScope(): ReadonlySet<string> | null {
-    const scope = this._dirtyConnectionNodeIds;
+  public takeConnectionsDirtyScope(): IConnectionsDirtyScope | null {
+    const nodeIds = this._dirtyConnectionNodeIds;
+    const connectionIds = this._dirtyConnectionIds;
     this._dirtyConnectionNodeIds = new Set();
+    this._dirtyConnectionIds = new Set();
 
-    return scope;
+    return nodeIds === null ? null : { nodeIds, connectionIds };
+  }
+
+  /** True when emits accumulated since the last take (a full-pass marker counts). */
+  public hasConnectionsDirtyScope(): boolean {
+    return (
+      this._dirtyConnectionNodeIds === null ||
+      this._dirtyConnectionNodeIds.size > 0 ||
+      this._dirtyConnectionIds.size > 0
+    );
   }
 
   public completeConnectionsRender(revision: number, nodesRevision: number): void {
