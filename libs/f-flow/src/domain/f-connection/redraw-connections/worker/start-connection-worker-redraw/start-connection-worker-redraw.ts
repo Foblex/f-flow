@@ -1,7 +1,11 @@
 import { inject, Injectable } from '@angular/core';
 import { FMediator, IExecution } from '../../../../../_libs/f-mediator';
 import { IConnectionWorkerResultItem } from '../../models';
-import { IsConnectionRedrawCurrentRequest, RunConnectionRedrawSliceRequest } from '../../pipeline';
+import {
+  AbandonConnectionRedrawRequest,
+  IsConnectionRedrawCurrentRequest,
+  RunConnectionRedrawSliceRequest,
+} from '../../pipeline';
 import { BuildConnectionWorkerBatchRequest } from '../build-connection-worker-batch';
 import { RunConnectionWorkerBatchRequest } from '../run-connection-worker-batch';
 import { StartConnectionWorkerRedrawRequest } from './start-connection-worker-redraw-request';
@@ -35,6 +39,9 @@ export class StartConnectionWorkerRedraw implements IExecution<
       .execute(new RunConnectionWorkerBatchRequest(batch))
       .then((results) => {
         if (!this._mediator.execute(new IsConnectionRedrawCurrentRequest(session))) {
+          // a stale session must still release the pass gate
+          this._mediator.execute(new AbandonConnectionRedrawRequest(session));
+
           return;
         }
 
@@ -51,6 +58,9 @@ export class StartConnectionWorkerRedraw implements IExecution<
       })
       .catch(() => {
         if (!this._mediator.execute(new IsConnectionRedrawCurrentRequest(session))) {
+          // a stale session must still release the pass gate
+          this._mediator.execute(new AbandonConnectionRedrawRequest(session));
+
           return;
         }
 

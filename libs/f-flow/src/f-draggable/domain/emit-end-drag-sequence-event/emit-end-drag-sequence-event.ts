@@ -25,6 +25,13 @@ export class EmitEndDragSequenceEvent implements IExecution<EmitEndDragSequenceE
       this._store.hasPendingNodesPassAfterDrag = false;
       this._store.emitNodeChanges();
     }
+
+    // connection emits (and deferred-pass completion flushes) whose notify
+    // landed mid-drag were consumed by the same guard; the scope is still
+    // accumulated, so re-notify once the drag is over
+    if (this._store.hasConnectionsDirtyScope()) {
+      this._store.notifyConnectionsChanges();
+    }
   }
 
   private _emitEvent(): void {

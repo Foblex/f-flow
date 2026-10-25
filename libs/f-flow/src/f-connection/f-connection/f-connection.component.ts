@@ -138,10 +138,13 @@ export class FConnectionComponent extends FConnectionBase implements OnInit, OnC
   }
 
   private _isEndpointReassigned(changes: SimpleChanges): boolean {
-    const outputId = changes['fOutputId'];
-    const inputId = changes['fInputId'];
+    // endpoint resolution reads sourceId = fSourceId() || fOutputId() (same for
+    // target), so both the live and the deprecated input pair count
+    return ['fSourceId', 'fTargetId', 'fOutputId', 'fInputId'].some((key) => {
+      const change = changes[key];
 
-    return !!((outputId && !outputId.firstChange) || (inputId && !inputId.firstChange));
+      return !!change && !change.firstChange;
+    });
   }
 
   public ngOnDestroy(): void {
