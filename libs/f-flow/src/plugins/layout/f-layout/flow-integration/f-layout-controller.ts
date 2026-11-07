@@ -5,6 +5,7 @@ import { FLayoutEngine } from '../f-layout-engine';
 import { IFLayoutNodePosition } from '../models';
 import { FComponentsStore } from '../../../../f-storage';
 import { FFlowBase } from '../../../../f-flow';
+import { FNodeBase } from '../../../../f-node';
 import { normalizeFlowLayoutData } from './normalize-flow-layout-data';
 
 const FLOW_LAYOUT_DEBOUNCE_MS = 1;
@@ -246,17 +247,23 @@ export class FLayoutController {
     store: FComponentsStore,
     nodes: IFLayoutNodePosition[],
   ): IFLayoutNodePosition[] {
-    return nodes.filter((node) => {
+    const movedNodes: FNodeBase[] = [];
+    const changed = nodes.filter((node) => {
       const registeredNode = store.nodes.get(node.id);
 
       if (!registeredNode || PointExtensions.isEqual(registeredNode._position, node.position)) {
         return false;
       }
 
-      registeredNode.position.set({ ...node.position });
+      registeredNode.applyPosition({ ...node.position });
+      movedNodes.push(registeredNode);
 
       return true;
     });
+
+    store.fDraggable?.notifyTransformsChanged('layout', movedNodes);
+
+    return changed;
   }
 
   private _buildNodeSignature(store: FComponentsStore): string {

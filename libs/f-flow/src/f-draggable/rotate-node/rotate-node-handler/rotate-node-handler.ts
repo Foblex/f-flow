@@ -93,6 +93,7 @@ export class RotateNodeHandler extends DragHandlerBase<FRotateNodeStartEventData
 
   public override onPointerUp(): void {
     this._nodeOrGroup.rotate.set(this._nodeOrGroup._rotate);
+    this._store.fDraggable?.notifyTransformsChanged('rotate', [this._nodeOrGroup]);
     this._nodeOrGroup.refresh();
   }
 

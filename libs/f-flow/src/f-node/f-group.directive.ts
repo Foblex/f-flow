@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { IRect, ISize, PointExtensions } from '../_libs/f-2d';
 import { F_NODE, FNodeBase } from './f-node-base';
+import { IFNodeTransform } from './i-f-node-transform';
 import { NotifyTransformChangedRequest } from '../f-storage';
 import { IHasHostElement } from '../i-has-host-element';
 import {
@@ -52,18 +53,26 @@ export class FGroupDirective
     alias: 'fGroupParentId',
   });
 
+  /** @deprecated Bind the atomic `fGroupTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly position = model(PointExtensions.initialize(), {
     alias: 'fGroupPosition',
   });
 
+  /** @deprecated Bind the atomic `fGroupTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly size = input<ISize | undefined>(undefined, {
     alias: 'fGroupSize',
   });
 
+  /** @deprecated Subscribe to `fGroupTransformChange` instead — it carries the full final geometry (position as `x`/`y`, size as `width`/`height`). Will be removed in v21. */
   public override sizeChange = output<IRect>({ alias: 'fGroupSizeChange' });
 
+  /** @deprecated Bind the atomic `fGroupTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly rotate = model(0, {
     alias: 'fGroupRotate',
+  });
+
+  public override readonly transform = model<IFNodeTransform | undefined>(undefined, {
+    alias: 'fGroupTransform',
   });
 
   public override readonly fConnectOnNode = input(true, {
@@ -102,6 +111,7 @@ export class FGroupDirective
     super.positionChanges();
     super.sizeChanges();
     super.rotateChanges();
+    super.transformChanges();
     super.parentChanges();
   }
 

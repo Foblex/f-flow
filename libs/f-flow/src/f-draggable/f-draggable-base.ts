@@ -14,6 +14,12 @@ import { FSelectionChangeEvent } from './f-selection-change-event';
 import { FDropToGroupEvent } from './drop-to-group';
 import { DragAndDropBase } from './infrastructure';
 import { FMoveNodesEvent } from './drag-node';
+import {
+  FNodeTransformChange,
+  FTransformsChangedEvent,
+  FTransformsChangeReason,
+} from './f-transforms-changed-event';
+import { FNodeBase } from '../f-node';
 import { FDragStartedEvent } from './f-drag-started-event';
 import { FNodeConnectionsIntersectionEvent, FNodeIntersectedWithConnections } from './domain';
 import { FCreateNodeEvent } from './drag-external-item';
@@ -53,6 +59,35 @@ export abstract class FDraggableBase extends DragAndDropBase {
   public abstract fCreateNode: EventEmitter<FCreateNodeEvent>;
 
   public abstract fMoveNodes: EventEmitter<FMoveNodesEvent>;
+
+  public abstract fTransformsChanged: EventEmitter<FTransformsChangedEvent>;
+
+  /**
+   * One transactional report per geometry-changing operation: syncs every
+   * affected node's atomic transform model and emits a single
+   * `fTransformsChanged` with the final snapshots. Every gesture and feature
+   * that changes geometry (drag, resize, rotate, reflow, layout, keyboard
+   * navigation, group auto-fit) funnels through here, so store/undo consumers
+   * get exactly one event per operation with no partial state.
+   *
+   * Note: the per-node `fNodeTransformChange` outputs emit sequentially inside
+   * the sync loop — a per-node handler can observe the operation mid-flight
+   * (exactly like the granular per-node outputs always did); the batch event
+   * is the only atomic point of the operation.
+   */
+  public notifyTransformsChanged(reason: FTransformsChangeReason, nodes: FNodeBase[]): void {
+    if (!nodes.length) {
+      return;
+    }
+
+    const changes: FNodeTransformChange[] = [];
+    for (const node of nodes) {
+      node.syncTransformModel();
+      changes.push({ id: node.fId(), transform: node.currentTransform() });
+    }
+
+    this.fTransformsChanged.emit(new FTransformsChangedEvent(reason, changes));
+  }
 
   public abstract fReassignConnection: EventEmitter<FReassignConnectionEvent>;
 

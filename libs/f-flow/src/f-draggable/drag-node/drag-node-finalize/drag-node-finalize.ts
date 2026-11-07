@@ -94,6 +94,14 @@ export class DragNodeFinalize implements IExecution<DragNodeFinalizeRequest, voi
     handler.onPointerUp?.();
 
     this._store.fDraggable?.fMoveNodes.emit(this._buildMoveNodesEvent(handler));
+    this._store.fDraggable?.notifyTransformsChanged('drag', this._movedNodes(handler));
+  }
+
+  private _movedNodes(handler: DragNodeHandler): FNodeBase[] {
+    const dragEvent = handler.getEvent();
+    const ids: string[] = (dragEvent.data ?? dragEvent.fData)?.fNodeIds ?? [];
+
+    return ids.map((id) => this._store.nodes.get(id)).filter((node): node is FNodeBase => !!node);
   }
 
   private _buildMoveNodesEvent(handler: DragNodeHandler): FMoveNodesEvent {

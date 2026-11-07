@@ -31,6 +31,12 @@ function createNodeStub({ id, x, y, selectionDisabled, draggingDisabled }: INode
     hostElement,
     _position: { x, y },
     position: { set: jasmine.createSpy(`position.set ${id}`) },
+    // mirrors FNodeBase.applyPosition closely enough for the keyboard layer:
+    // the move lands in the granular model the assertions observe
+    applyPosition(position: { x: number; y: number }): void {
+      this._position = position;
+      this.position.set(position);
+    },
     fSelectionDisabled: () => !!selectionDisabled,
     fDraggingDisabled: () => !!draggingDisabled,
     connectors: [],
@@ -52,6 +58,7 @@ describe('FA11yController keyboard layer', () => {
       disabled: boolean;
       fMoveNodes: { emit: jasmine.Spy };
       fDeleteSelected: { emit: jasmine.Spy };
+      notifyTransformsChanged: jasmine.Spy;
     };
     fCanvas: undefined;
   };
@@ -82,6 +89,7 @@ describe('FA11yController keyboard layer', () => {
         disabled: false,
         fMoveNodes: { emit: jasmine.createSpy('fMoveNodes.emit') },
         fDeleteSelected: { emit: jasmine.createSpy('fDeleteSelected.emit') },
+        notifyTransformsChanged: jasmine.createSpy('notifyTransformsChanged'),
       },
       fCanvas: undefined,
     };
@@ -203,6 +211,8 @@ describe('FA11yController keyboard layer', () => {
     expect(nodes[0].position.set).toHaveBeenCalledWith({ x: 0, y: 10 });
     expect(nodes[1].position.set).toHaveBeenCalledWith({ x: 300, y: 10 });
     expect(store.fDraggable.fMoveNodes.emit).toHaveBeenCalledTimes(1);
+    expect(store.fDraggable.notifyTransformsChanged).toHaveBeenCalledTimes(1);
+    expect(store.fDraggable.notifyTransformsChanged.calls.mostRecent().args[0]).toBe('keyboard');
     const event = store.fDraggable.fMoveNodes.emit.calls.mostRecent().args[0] as FMoveNodesEvent;
     expect(event.nodes.map((x) => x.id)).toEqual(['a', 'b']);
   });
@@ -288,6 +298,7 @@ describe('FA11yController keyboard layer', () => {
         disabled: false,
         fMoveNodes: { emit: jasmine.createSpy() },
         fDeleteSelected: { emit: jasmine.createSpy() },
+        notifyTransformsChanged: jasmine.createSpy(),
       },
       fCanvas: undefined,
     };

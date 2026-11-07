@@ -10,6 +10,8 @@ export * from './f-node.directive';
 
 export * from './f-node-base';
 
+export * from './i-f-node-transform';
+
 export * from './find-node-containing';
 
 export * from './is-node';

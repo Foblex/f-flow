@@ -126,6 +126,7 @@ export class DragNodeItemHandler extends DragHandlerBase<unknown> {
     }
 
     this.nodeOrGroup.position.set(this.nodeOrGroup._position);
+    this.nodeOrGroup.syncTransformModel();
     this.nodeOrGroup.hostElement.classList.remove(F_CSS_CLASS.DRAG_AND_DROP.DRAGGING);
 
     this._emitExpandedEvent();
@@ -243,6 +244,7 @@ export class DragNodeItemHandler extends DragHandlerBase<unknown> {
       const expandedRect = expandRectByOverflow(soft.boundingRect, r.overflow, r.edges);
 
       soft.nodeOrGroup.sizeChange.emit(expandedRect);
+      soft.nodeOrGroup.syncTransformModel();
     }
   }
 

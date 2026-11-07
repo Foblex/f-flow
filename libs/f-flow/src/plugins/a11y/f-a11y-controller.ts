@@ -841,7 +841,7 @@ export class FA11yController {
 
       for (const item of move.items) {
         item.current = { x: item.current.x + delta.x, y: item.current.y + delta.y };
-        item.node.position.set({ ...item.current });
+        item.node.applyPosition({ ...item.current });
       }
       if (move.spaceHeld) {
         move.movedWhileHeld = true;
@@ -868,7 +868,7 @@ export class FA11yController {
     if (event.key === 'Escape') {
       event.preventDefault();
       for (const item of move.items) {
-        item.node.position.set({ ...item.origin });
+        item.node.applyPosition({ ...item.origin });
       }
       this._announce(this._messages.moveCancelled(move.label));
       this._move = null;
@@ -881,6 +881,10 @@ export class FA11yController {
       new FMoveNodesEvent(
         move.items.map((item) => ({ id: item.node.fId(), position: { ...item.current } })),
       ),
+    );
+    this._store.fDraggable?.notifyTransformsChanged(
+      'keyboard',
+      move.items.map((item) => item.node),
     );
     this._announce(
       this._messages.dropped(

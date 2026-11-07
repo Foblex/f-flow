@@ -35,12 +35,14 @@ export class FitToChildNodesAndGroups implements IExecution<FitToChildNodesAndGr
         nodeOrGroup.updatePosition(childrenBounding);
         nodeOrGroup.updateSize(childrenBounding);
         nodeOrGroup.redraw();
+        nodeOrGroup.syncTransformModel();
 
         // Auto-size is a resize like any other: notify `fNodeSizeChange` /
         // `fGroupSizeChange`, but only when the fit actually changed the box,
         // so a settled fit stays silent and can't feed a resize loop.
         if (!previousRect || !this._isSameRect(previousRect, childrenBounding)) {
           nodeOrGroup.sizeChange.emit(childrenBounding);
+          this._store.fDraggable?.notifyTransformsChanged('fit', [nodeOrGroup]);
         }
       }
       // No children: nothing to fit to. The group keeps whatever size it was

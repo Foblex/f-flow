@@ -112,6 +112,7 @@ export class FReflowOrchestrator {
     }
 
     const moved: { id: string; position: { x: number; y: number } }[] = [];
+    const movedNodes: FNodeBase[] = [];
     for (const shift of plan.shifts) {
       const node = this._store.nodes.get(shift.id);
       if (!node || !node.hostElement?.isConnected) {
@@ -122,13 +123,15 @@ export class FReflowOrchestrator {
       }
 
       const pos = { x: shift.toPosition.x, y: shift.toPosition.y };
-      node.position.set(pos);
+      node.applyPosition(pos);
       this._tracker.set(shift.id, shift.toRect);
       moved.push({ id: shift.id, position: pos });
+      movedNodes.push(node);
     }
 
     if (moved.length > 0) {
       this._store.fDraggable?.fMoveNodes.emit(new FMoveNodesEvent(moved));
+      this._store.fDraggable?.notifyTransformsChanged('reflow', movedNodes);
     }
   }
 
@@ -197,7 +200,7 @@ export class FReflowOrchestrator {
     if (!node.hostElement) {
       return null;
     }
-    const modelPos = node.position();
+    const modelPos = node.settledPosition();
     if (
       Math.abs(modelPos.x - node._position.x) > POSITION_COHERENCE_EPSILON ||
       Math.abs(modelPos.y - node._position.y) > POSITION_COHERENCE_EPSILON

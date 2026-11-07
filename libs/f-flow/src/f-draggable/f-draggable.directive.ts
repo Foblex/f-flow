@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { FDraggableBase } from './f-draggable-base';
 import { DragNodeFinalizeRequest, DragNodePreparationRequest, FMoveNodesEvent } from './drag-node';
+import { FTransformsChangedEvent } from './f-transforms-changed-event';
 import { DragCanvasFinalizeRequest, DragCanvasPreparationRequest } from './drag-canvas';
 import {
   CreateConnectionFinalizeRequest,
@@ -208,8 +209,12 @@ export class FDraggableDirective
   @Output()
   public override fCreateNode = new EventEmitter<FCreateNodeEvent>();
 
+  /** @deprecated Subscribe to `fTransformsChanged` instead — one event per operation with the full final snapshot of every affected node. Will be removed in v21. */
   @Output()
   public override fMoveNodes = new EventEmitter<FMoveNodesEvent>();
+
+  @Output()
+  public override fTransformsChanged = new EventEmitter<FTransformsChangedEvent>();
 
   @Output()
   public override fReassignConnection = new EventEmitter<FReassignConnectionEvent>();
