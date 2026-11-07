@@ -5,9 +5,8 @@
       fNode
       [fNodePosition]="node.position"
       fDragHandle
-      fNodeInput
-      [fInputId]="node.id"
-      [fInputConnectableSide]="node.side"
+      fConnector
+      [fConnectorId]="node.id"
     >
       Node {{ node.id }}
     </div>
@@ -18,8 +17,8 @@
       class="main-node"
       [fNodePosition]="{ x: 0, y: 0 }"
       fDragHandle
-      fNodeOutput
-      fOutputId="0"
+      fConnector
+      fConnectorId="0"
     >
       Move me
     </div>
@@ -28,40 +27,15 @@
     <f-connection
       [fType]="type()"
       [fBehavior]="behavior()"
-      fOutputId="0"
-      [fInputId]="node.id"
+      fSourceId="0"
+      [fTargetId]="node.id"
       fReassignDisabled="true"
       fSelectionDisabled="true"
-      fOutputSide="calculate"
-      fInputSide="calculate"
+      fSourceSide="calculate"
+      fTargetSide="calculate"
     >
-      <svg
-        viewBox="0 0 700 700"
-        fMarker
-        [type]="eMarkerType.START"
-        class="connection-marker"
-        [height]="5"
-        [width]="5"
-        [refX]="2.5"
-        [refY]="2.5"
-        markerUnits="strokeWidth"
-      >
-        <circle cx="350" cy="350" r="350" />
-      </svg>
-      <svg
-        viewBox="0 0 6 7"
-        fMarker
-        [type]="eMarkerType.END"
-        class="connection-marker"
-        [height]="7"
-        [width]="6"
-        [refX]="5.5"
-        [refY]="3.5"
-        markerUnits="strokeWidth"
-        orient="auto"
-      >
-        <path d="M0.000391006 0L6 3.5L0.000391006 7L0.000391006 0Z" />
-      </svg>
+      <f-connection-marker-arrow />
+      <div fConnectionContent [position]="0.5" align="along">Any Content</div>
     </f-connection>
     }
   </f-canvas>
