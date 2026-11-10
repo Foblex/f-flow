@@ -24,6 +24,9 @@ export class DragNodeItemHandler extends DragHandlerBase<unknown> {
   protected readonly type = DRAG_NODE_HANDLER_TYPE;
   protected readonly kind = DRAG_NODE_HANDLER_KIND;
 
+  /** Soft parents this drag auto-expanded; the finalize folds them into the 'drag' event. */
+  public readonly expandedParents: FNodeBase[] = [];
+
   private readonly _startPosition = PointExtensions.initialize();
   private readonly _startRect = RectExtensions.initialize();
 
@@ -245,6 +248,7 @@ export class DragNodeItemHandler extends DragHandlerBase<unknown> {
 
       soft.nodeOrGroup.sizeChange.emit(expandedRect);
       soft.nodeOrGroup.syncTransformModel();
+      this.expandedParents.push(soft.nodeOrGroup);
     }
   }
 

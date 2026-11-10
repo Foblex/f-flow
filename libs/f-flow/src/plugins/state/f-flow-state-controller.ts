@@ -8,9 +8,9 @@ import {
   FCreateNodeEvent,
   FDeleteSelectedEvent,
   FDropToGroupEvent,
-  FMoveNodesEvent,
   FReassignConnectionEvent,
   FSelectionChangeEvent,
+  FTransformsChangedEvent,
 } from '../../f-draggable';
 import { FFlowState, IFStateSelection } from './f-flow-state';
 import { F_FLOW_STATE_CONFIG } from './i-f-flow-state';
@@ -115,8 +115,11 @@ export class FFlowStateController {
       draggable.fReassignConnection.subscribe((event: FReassignConnectionEvent) =>
         this._dispatch(() => state.applyReassignConnection(event)),
       ),
-      draggable.fMoveNodes.subscribe((event: FMoveNodesEvent) =>
-        this._dispatch(() => state.applyMoveNodes(event)),
+      // fTransformsChanged supersedes fMoveNodes and the per-node sizeChange
+      // path: one subscription covers drags, resizes, rotations, reflow,
+      // layout, keyboard moves and fits — with the full final geometry
+      draggable.fTransformsChanged.subscribe((event: FTransformsChangedEvent) =>
+        this._dispatch(() => state.applyTransforms(event)),
       ),
       draggable.fDeleteSelected.subscribe((event: FDeleteSelectedEvent) =>
         this._dispatch(() => state.applyDeleteSelected(event)),
@@ -234,7 +237,14 @@ export class FFlowStateController {
       if (!this._sizeSubscriptions.has(id)) {
         this._sizeSubscriptions.set(
           id,
-          node.sizeChange.subscribe((rect) => state.applyResize(id, rect)),
+          node.sizeChange.subscribe((rect) => {
+            // with fDraggable attached, fTransformsChanged already delivers
+            // resizes and fits; this per-node path covers flows without it
+            if (this._store.fDraggable) {
+              return;
+            }
+            state.applyResize(id, rect);
+          }),
         );
       }
     }

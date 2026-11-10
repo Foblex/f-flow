@@ -101,7 +101,23 @@ export class DragNodeFinalize implements IExecution<DragNodeFinalizeRequest, voi
     const dragEvent = handler.getEvent();
     const ids: string[] = (dragEvent.data ?? dragEvent.fData)?.fNodeIds ?? [];
 
-    return ids.map((id) => this._store.nodes.get(id)).filter((node): node is FNodeBase => !!node);
+    const moved = ids
+      .map((id) => this._store.nodes.get(id))
+      .filter((node): node is FNodeBase => !!node);
+
+    // soft parents the drag auto-expanded changed geometry too; fold them into
+    // the same operation instead of leaving them unreported
+    const expanded = new Set<FNodeBase>();
+    for (const item of handler.items) {
+      for (const parent of item.expandedParents) {
+        expanded.add(parent);
+      }
+    }
+    for (const node of moved) {
+      expanded.delete(node);
+    }
+
+    return [...moved, ...expanded];
   }
 
   private _buildMoveNodesEvent(handler: DragNodeHandler): FMoveNodesEvent {

@@ -24,6 +24,7 @@ import {
   FMoveNodesEvent,
   FReassignConnectionEvent,
   FSelectionChangeEvent,
+  FTransformsChangedEvent,
 } from '../../f-draggable';
 import { RectExtensions } from '../../_libs/f-2d';
 import { FFlowState } from './f-flow-state';
@@ -34,6 +35,7 @@ interface IFakeDraggable {
   fCreateConnection: EventEmitter<FCreateConnectionEvent>;
   fReassignConnection: EventEmitter<FReassignConnectionEvent>;
   fMoveNodes: EventEmitter<FMoveNodesEvent>;
+  fTransformsChanged: EventEmitter<FTransformsChangedEvent>;
   fDeleteSelected: EventEmitter<FDeleteSelectedEvent>;
   fDropToGroup: EventEmitter<FDropToGroupEvent>;
   fCreateNode: EventEmitter<FCreateNodeEvent>;
@@ -47,6 +49,7 @@ function createFakeDraggable(): IFakeDraggable {
     fCreateConnection: new EventEmitter(),
     fReassignConnection: new EventEmitter(),
     fMoveNodes: new EventEmitter(),
+    fTransformsChanged: new EventEmitter(),
     fDeleteSelected: new EventEmitter(),
     fDropToGroup: new EventEmitter(),
     fCreateNode: new EventEmitter(),
@@ -175,10 +178,10 @@ describe('FFlowStateController', () => {
   it('applies node moves as one history step', () => {
     setup();
 
-    draggable.fMoveNodes.emit(
-      new FMoveNodesEvent([
-        { id: 'a', position: { x: 10, y: 10 } },
-        { id: 'b', position: { x: 210, y: 10 } },
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('drag', [
+        { id: 'a', transform: { x: 10, y: 10 } },
+        { id: 'b', transform: { x: 210, y: 10 } },
       ]),
     );
 
@@ -186,6 +189,61 @@ describe('FFlowStateController', () => {
     state.undo();
     expect(state.getNode('a')?.position).toEqual({ x: 0, y: 0 });
     expect(state.getNode('b')?.position).toEqual({ x: 200, y: 0 });
+  });
+
+  it('folds the box of a group a drag auto-expanded into the same move step', () => {
+    setup();
+
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('drag', [
+        { id: 'a', transform: { x: 780, y: 10 } },
+        { id: 'group-1', transform: { x: 500, y: 0, width: 400, height: 200 } },
+      ]),
+    );
+
+    expect(state.getNode('a')?.position).toEqual({ x: 780, y: 10 });
+    expect(state.getGroup('group-1')?.size).toEqual({ width: 400, height: 200 });
+
+    state.undo();
+    expect(state.getNode('a')?.position).toEqual({ x: 0, y: 0 });
+    expect(state.getGroup('group-1')?.size).toEqual({ width: 300, height: 200 });
+  });
+
+  it('folds resize and rotate snapshots into the current step without a step of their own', () => {
+    setup();
+
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 10, y: 10 } }]),
+    );
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('resize', [
+        { id: 'a', transform: { x: 5, y: 10, width: 150, height: 90 } },
+      ]),
+    );
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('rotate', [{ id: 'b', transform: { x: 200, y: 0, rotate: 45 } }]),
+    );
+
+    expect(state.getNode('a')?.size).toEqual({ width: 150, height: 90 });
+    expect(state.getNode('a')?.position).toEqual({ x: 5, y: 10 });
+    expect(state.getNode('b')?.rotate).toBe(45);
+
+    // one undo reverts the move together with the geometry folded into it
+    state.undo();
+    expect(state.getNode('a')?.position).toEqual({ x: 0, y: 0 });
+    expect(state.getNode('a')?.size).toBeUndefined();
+    expect(state.getNode('b')?.rotate ?? 0).toBe(0);
+  });
+
+  it('does not record layout passes', () => {
+    setup();
+
+    draggable.fTransformsChanged.emit(
+      new FTransformsChangedEvent('layout', [{ id: 'a', transform: { x: 999, y: 999 } }]),
+    );
+
+    expect(state.getNode('a')?.position).toEqual({ x: 0, y: 0 });
+    expect(state.canUndo()).toBe(false);
   });
 
   it('deletes the selection with cascaded connections as one step', () => {
@@ -334,7 +392,7 @@ describe('FFlowStateController', () => {
       draggable,
       () => {},
       () => {
-        draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 50, y: 50 } }]));
+        draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 50, y: 50 } }]));
         draggable.fDropToGroup.emit(new FDropToGroupEvent('group-1', ['a'], { x: 0, y: 0 }));
       },
     );
@@ -359,7 +417,7 @@ describe('FFlowStateController', () => {
       draggable,
       () => draggable.fSelectionChange.emit(new FSelectionChangeEvent(['a'], [], [])),
       () =>
-        draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 30, y: 30 } }])),
+        draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 30, y: 30 } }])),
     );
 
     expect(state.getNode('a')?.position).toEqual({ x: 30, y: 30 });
@@ -380,13 +438,13 @@ describe('FFlowStateController', () => {
       draggable,
       () => {},
       () =>
-        draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 10, y: 10 } }])),
+        draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 10, y: 10 } }])),
     );
     await drag(
       draggable,
       () => {},
       () =>
-        draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 20, y: 20 } }])),
+        draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 20, y: 20 } }])),
     );
 
     expect(state.getNode('a')?.position).toEqual({ x: 20, y: 20 });
@@ -451,7 +509,7 @@ describe('FFlowStateController', () => {
       draggable,
       () => {},
       () => {
-        draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 30, y: 30 } }]));
+        draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 30, y: 30 } }]));
         canvas.transform.position = { x: -50, y: -20 };
         canvas.transform.scale = 1.2;
       },
@@ -555,7 +613,7 @@ describe('FFlowStateController', () => {
     await drag(
       draggable,
       () => {},
-      () => draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 5, y: 5 } }])),
+      () => draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 5, y: 5 } }])),
     );
 
     // The move is the only step; position stays unset (undefined), not the origin.
@@ -574,7 +632,7 @@ describe('FFlowStateController', () => {
     store.fDraggable = draggable as unknown as FDraggableBase;
     store.nodesChanges$.notify();
 
-    draggable.fMoveNodes.emit(new FMoveNodesEvent([{ id: 'a', position: { x: 99, y: 0 } }]));
+    draggable.fTransformsChanged.emit(new FTransformsChangedEvent('drag', [{ id: 'a', transform: { x: 99, y: 0 } }]));
 
     expect(state.getNode('a')?.position).toEqual({ x: 99, y: 0 });
   });
