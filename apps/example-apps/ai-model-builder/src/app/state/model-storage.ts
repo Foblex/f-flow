@@ -5,7 +5,9 @@ import { ModelGraphSnapshot } from '../domain';
 const STORAGE_KEY = 'foblex-ai-model-builder-v1';
 
 export interface IModelDocument {
-  name: string;
+  /** A name the user typed, or `null` to follow the template. */
+  customName: string | null;
+  templateId: string;
   graph: ModelGraphSnapshot;
 }
 
@@ -30,7 +32,8 @@ export class ModelStorage {
       }
 
       return {
-        name: typeof document.name === 'string' ? document.name : '',
+        customName: typeof document.customName === 'string' ? document.customName : null,
+        templateId: typeof document.templateId === 'string' ? document.templateId : '',
         graph: {
           ...document.graph,
           groups: Array.isArray(document.graph.groups) ? document.graph.groups : [],

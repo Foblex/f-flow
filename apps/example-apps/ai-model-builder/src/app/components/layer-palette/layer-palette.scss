@@ -1,78 +1,50 @@
+@use '@angular/material' as mat;
+
 :host {
-  display: grid;
+  display: flex;
   box-sizing: border-box;
+  height: 100%;
   min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  color: var(--model-text);
-  background: var(--model-surface);
+  flex-direction: column;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 0 16px 0 0;
   overflow: hidden;
 }
 
-.palette-header {
-  display: grid;
-  gap: 10px;
-  padding: 14px 14px 12px;
-  border-bottom: 1px solid var(--model-border);
-
-  strong {
-    font-size: 13px;
-    line-height: 18px;
-  }
+.palette-search {
+  padding: 12px 12px 4px;
 }
 
 .search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 10px;
-  color: var(--model-text-subtle);
-  background: var(--model-surface-raised);
-  border: 1px solid var(--model-border);
-  border-radius: 8px;
+  // compact outlined field: 48px instead of the default 56px
+  @include mat.form-field-density(-2);
 
-  &:focus-within {
-    border-color: var(--model-accent);
-    box-shadow: 0 0 0 3px var(--model-accent-soft);
-  }
+  width: 100%;
 
+  // MatIcon sizes its box only; the glyph follows the font size
   .mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-  }
-
-  input {
-    width: 100%;
-    min-width: 0;
-    color: var(--model-text);
-    background: transparent;
-    border: 0;
-    outline: 0;
-    font-size: 13px;
+    font-size: 24px;
   }
 }
 
 .palette-groups {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  padding: 12px 10px 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 8px 8px;
   overflow-y: auto;
 }
 
 .palette-group {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
 
   h3 {
-    margin: 0 4px 2px;
-    color: var(--model-text-subtle);
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 14px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    margin: 0;
+    padding: 14px 8px 6px;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-title-small);
+    letter-spacing: var(--mat-sys-title-small-tracking);
   }
 }
 
@@ -80,91 +52,92 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  padding: 7px 8px;
-  color: inherit;
+  height: 48px;
+  flex: none;
+  padding: 0 8px;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
   text-align: left;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 9px;
+  border: 0;
+  border-radius: 24px;
   cursor: grab;
-  transition:
-    background 120ms ease,
-    border-color 120ms ease;
+  transition: background-color 120ms ease;
 
-  &:hover,
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+  }
+
   &:focus-visible {
-    background: var(--model-surface-raised);
-    border-color: var(--model-border);
-    outline: 0;
+    outline: 3px solid var(--mat-sys-secondary);
+    outline-offset: 2px;
   }
 
   &:active {
+    cursor: grabbing;
+  }
+
+  // the clone that follows the pointer while dragging (appended to the body by the library)
+  &.f-external-item-preview {
+    background: var(--mat-sys-surface-container-lowest);
+    box-shadow: var(--mat-sys-level2);
     cursor: grabbing;
   }
 }
 
 .item-body {
   display: flex;
+  height: 100%;
+  min-width: 0;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .item-icon {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  place-items: center;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   color: var(--layer-color);
-  background: color-mix(in srgb, var(--layer-color) 13%, transparent);
+  background: var(--layer-container);
   border-radius: 8px;
 
   .mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
   }
 }
 
-.item-text {
-  display: grid;
+// a block icon reads as a container: outlined instead of filled
+.block-icon {
+  background: transparent;
+  border: 1px dashed var(--layer-color);
+}
+
+.item-name {
   min-width: 0;
-
-  strong {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 18px;
-  }
-
-  span {
-    overflow: hidden;
-    color: var(--model-text-muted);
-    font-size: 11px;
-    line-height: 15px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  overflow: hidden;
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .empty {
-  margin: 8px 6px;
-  color: var(--model-text-muted);
-  font-size: 12px;
+  margin: 0;
+  padding: 14px 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
 }
 
 .palette-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  color: var(--model-text-subtle);
-  border-top: 1px solid var(--model-border);
-  font-size: 11px;
-  line-height: 15px;
-
-  .mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
+  padding: 12px 20px 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
 }

@@ -13,6 +13,8 @@ export interface ILayerNumberField extends ILayerParamFieldBase {
   min: number;
   max?: number;
   step?: number;
+  /** Number fields hold whole numbers (units, filters, kernel…) unless this is set. */
+  fractional?: boolean;
 }
 
 export interface ILayerSelectField extends ILayerParamFieldBase {

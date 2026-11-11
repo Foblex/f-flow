@@ -9,6 +9,7 @@ export interface ICreateLayerOptions {
   id?: string;
   label?: string;
   params?: LayerParams;
+  parentId?: string | null;
 }
 
 export function createLayerNode(
@@ -22,5 +23,6 @@ export function createLayerNode(
     type,
     label: options.label ?? layerDefinition(type).name,
     params: { ...defaultLayerParams(type), ...options.params },
+    parentId: options.parentId ?? null,
   };
 }

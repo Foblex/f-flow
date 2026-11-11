@@ -1,70 +1,142 @@
 <model-toolbar
   (viewportActionRequested)="executeViewportAction($event)"
-  (resetRequested)="reset()"
+  (templateRequested)="loadTemplate($event)"
+  [isArranging]="isArranging()"
+  (arrangeRequested)="arrange()"
+  (resetRequested)="confirmReset()"
 />
 
 <main class="workspace">
-  <layer-palette class="palette" (layerRequested)="addLayerAtCenter($event)" />
+  <layer-palette
+    (layerRequested)="addLayerAtCenter($event)"
+    (blockRequested)="addBlockAtCenter($event)"
+  />
 
-  <f-flow fDraggable aria-label="Neural network editor" (fFullRendered)="flowRendered()">
-    <f-background>
-      <f-circle-pattern />
-    </f-background>
+  <div class="canvas">
+    <f-flow fDraggable aria-label="Neural network editor" (fFullRendered)="flowRendered()">
+      <f-background>
+        <f-circle-pattern />
+      </f-background>
 
-    <f-canvas
-      fZoom
-      [fZoomMinimum]="0.2"
-      [fZoomMaximum]="2"
-      [scale]="graph.transform().scale"
-      [position]="graph.transform().position"
-    >
-      <f-connection-for-create fBehavior="fixed" fType="bezier">
-        <f-connection-marker-arrow />
-      </f-connection-for-create>
+      <!-- Shift + drag selects several layers, e.g. to group them into a block -->
+      <f-selection-area />
 
-      <f-snap-connection [fSnapThreshold]="60" fBehavior="fixed" fType="bezier">
-        <f-connection-marker-arrow />
-      </f-snap-connection>
-
-      @for (connection of graph.connections(); track connection.id) {
-      <f-connection
-        fBehavior="fixed"
-        fType="bezier"
-        [class.connection-blocked]="!connectionShape(connection.id)"
-        [fConnectionId]="connection.id"
-        [fSourceId]="connection.sourceId"
-        [fTargetId]="connection.targetId"
+      <f-canvas
+        fZoom
+        [fZoomMinimum]="0.2"
+        [fZoomMaximum]="2"
+        [scale]="graph.transform().scale"
+        [position]="graph.transform().position"
       >
-        <f-connection-marker-arrow />
-        <span
-          class="tensor-chip"
-          fConnectionContent
-          [position]="0.5"
-          [class.empty]="!connectionShape(connection.id)"
-        >
-          {{ formatShape(connectionShape(connection.id)) }}
-        </span>
-      </f-connection>
-      } @for (node of graph.nodes(); track node.id) {
-      <layer-node
-        fNode
-        fDragHandle
-        [fNodeId]="node.id"
-        [fNodeTransform]="node.position"
-        [attr.aria-label]="layerAriaLabel(node)"
-        [node]="node"
-        [analysis]="store.analysis().layers.get(node.id) ?? null"
-      />
-      }
-    </f-canvas>
+        <f-connection-for-create fBehavior="fixed" fType="bezier">
+          <f-connection-marker-arrow />
+        </f-connection-for-create>
 
-    <f-minimap [fMinSize]="2400" />
-  </f-flow>
+        <f-snap-connection [fSnapThreshold]="60" fBehavior="fixed" fType="bezier">
+          <f-connection-marker-arrow />
+        </f-snap-connection>
+
+        @for (block of graph.groups(); track block.id) {
+          <layer-block
+            fGroup
+            fDragHandle
+            fAutoSizeToFitChildren
+            fAutoExpandOnChildHit
+            [fGroupId]="block.id"
+            [fGroupParentId]="block.parentId"
+            [fGroupPosition]="block.position"
+            [fGroupSize]="block.size"
+            [attr.aria-label]="'Block: ' + block.label"
+            [block]="block"
+            [summary]="store.blockSummaries().get(block.id) ?? null"
+            (ungroupRequested)="ungroupBlock(block.id)"
+            (deleteRequested)="deleteBlock(block.id)"
+          />
+        }
+        @for (connection of graph.connections(); track connection.id) {
+          <f-connection
+            fBehavior="fixed"
+            fType="bezier"
+            [class.connection-blocked]="!connectionShape(connection.id)"
+            [fConnectionId]="connection.id"
+            [fSourceId]="connection.sourceId"
+            [fTargetId]="connection.targetId"
+          >
+            <f-connection-marker-arrow />
+            <span
+              class="tensor-chip"
+              fConnectionContent
+              [position]="0.5"
+              [class.empty]="!connectionShape(connection.id)"
+            >
+            {{ formatShape(connectionShape(connection.id)) }}
+          </span>
+          </f-connection>
+        }
+        @for (node of graph.nodes(); track node.id) {
+          <layer-node
+            fNode
+            fDragHandle
+            [fNodeId]="node.id"
+            [fNodeTransform]="node.position"
+            [fNodeParentId]="node.parentId"
+            [attr.aria-label]="layerAriaLabel(node)"
+            [node]="node"
+            [analysis]="store.analysis().layers.get(node.id) ?? null"
+          />
+        }
+      </f-canvas>
+
+      <f-minimap [fMinSize]="2400" />
+    </f-flow>
+
+    <!-- the same hints the inspector gives in words, at hand on the canvas -->
+    <div
+      class="canvas-hints"
+      aria-hidden="true"
+    >
+      <span class="canvas-hint"><mat-icon>select</mat-icon>Shift + drag to select</span>
+      <span class="canvas-hint"><mat-icon>folder</mat-icon>⌘/Ctrl+G to group</span>
+    </div>
+  </div>
 
   <layer-inspector
-    class="inspector"
     (layerFocused)="focusLayer($event)"
     (closeRequested)="clearSelection()"
     (deleteRequested)="deleteLayer($event)"
+    (ungroupRequested)="ungroupBlock($event)"
+    (blockDeleteRequested)="deleteBlock($event)"
+    (groupRequested)="groupSelectedLayers()"
+    (selectionDeleteRequested)="deleteSelectedLayers()"
   />
 </main>
+
+<!-- the snack bar after a template switch; `snackBarRef` comes from MatSnackBar -->
+<ng-template
+  #templateLoaded
+  let-snackBarRef="snackBarRef"
+>
+  <div class="snack-bar-row">
+    <span matSnackBarLabel>Template loaded</span>
+    <div
+      matSnackBarActions
+      class="snack-bar-actions"
+    >
+      <button
+        matButton
+        matSnackBarAction
+        (click)="snackBarRef.dismissWithAction()"
+      >
+        Undo
+      </button>
+      <button
+        matIconButton
+        class="snack-bar-dismiss"
+        aria-label="Dismiss"
+        (click)="dismissTemplateUndo(snackBarRef)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </div>
+</ng-template>

@@ -1,10 +1,12 @@
 export enum ELayerType {
   INPUT = 'input',
+  IDENTITY = 'identity',
   EMBEDDING = 'embedding',
   DENSE = 'dense',
   CONV2D = 'conv2d',
   MAX_POOL2D = 'max-pool2d',
   GLOBAL_AVG_POOL2D = 'global-avg-pool2d',
+  GLOBAL_AVG_POOL1D = 'global-avg-pool1d',
   FLATTEN = 'flatten',
   ACTIVATION = 'activation',
   DROPOUT = 'dropout',

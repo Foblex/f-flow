@@ -1,4 +1,5 @@
-import { IFStateConnection, IFStateData, IFStateNode } from '@foblex/flow';
+import { IFStateConnection, IFStateData, IFStateGroup, IFStateNode } from '@foblex/flow';
+import { EBlockKind } from './e-block-kind';
 import { ELayerType } from './e-layer-type';
 import { LayerParams } from './layer-params';
 
@@ -9,7 +10,13 @@ export interface ILayerNode extends IFStateNode {
   params: LayerParams;
 }
 
+/** A named block of layers, rendered as an `fGroup` that wraps its children. */
+export interface ILayerBlock extends IFStateGroup {
+  kind: EBlockKind;
+  label: string;
+}
+
 /** Connections carry no fields of their own: the tensor shape is derived from the source layer. */
 export type TensorConnection = IFStateConnection;
 
-export type ModelGraphSnapshot = IFStateData<ILayerNode, TensorConnection>;
+export type ModelGraphSnapshot = IFStateData<ILayerNode, TensorConnection, ILayerBlock>;

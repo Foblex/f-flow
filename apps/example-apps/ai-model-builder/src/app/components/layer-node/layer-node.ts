@@ -7,6 +7,7 @@ import {
   ILayerNode,
   LAYER_CATALOG,
   LAYER_CATEGORIES,
+  LayerStatus,
   layerInputId,
   layerOutputId,
 } from '../../domain';
@@ -17,6 +18,13 @@ interface IInputPort {
   label: string;
 }
 
+/** The tile shows the layer icon while the layer is fine and the problem otherwise. */
+const STATUS_ICONS: Partial<Record<LayerStatus, string>> = {
+  error: 'error',
+  blocked: 'schedule',
+  unused: 'visibility_off',
+};
+
 @Component({
   selector: 'layer-node',
   standalone: true,
@@ -26,7 +34,7 @@ interface IInputPort {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.data-category]': 'categoryToken()',
-    '[attr.data-status]': 'analysis()?.status ?? "blocked"',
+    '[attr.data-status]': 'status()',
   },
 })
 export class LayerNode {
@@ -36,6 +44,10 @@ export class LayerNode {
   protected readonly definition = computed(() => LAYER_CATALOG[this.node().type]);
   protected readonly categoryToken = computed(
     () => LAYER_CATEGORIES[this.definition().category].token,
+  );
+  protected readonly status = computed<LayerStatus>(() => this.analysis()?.status ?? 'blocked');
+  protected readonly tileIcon = computed(
+    () => STATUS_ICONS[this.status()] ?? this.definition().icon,
   );
   protected readonly summary = computed(() => this.definition().summarize(this.node().params));
   protected readonly outputShape = computed(() => formatShape(this.analysis()?.outputShape));

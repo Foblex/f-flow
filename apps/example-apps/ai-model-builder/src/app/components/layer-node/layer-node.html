@@ -8,33 +8,35 @@
     [fConnectorMultiple]="false"
     [style.left.%]="((index + 1) * 100) / (inputs().length + 1)"
   >
-  @if (port.label) {
-    <span class="port-label">{{ port.label }}</span>
-  }
-</span>
+    @if (port.label) {
+      <span class="port-label">{{ port.label }}</span>
+    }
+  </span>
 }
 
 <div class="layer-header">
-  <span class="layer-icon">
-    <mat-icon>{{ definition().icon }}</mat-icon>
+  <span class="layer-tile">
+    <mat-icon [class.filled]="status() === 'error'">{{ tileIcon() }}</mat-icon>
   </span>
-  <div class="layer-title">
-    <span>{{ definition().name }}</span>
-    <strong>{{ node().label }}</strong>
+  <div class="layer-text">
+    <strong class="layer-label">{{ node().label }}</strong>
+    @if (analysis()?.message; as message) {
+      <span
+        class="layer-supporting layer-message"
+        [class.is-error]="status() === 'error'"
+        [title]="message"
+      >{{ message }}</span>
+    } @else {
+      <span class="layer-supporting">{{ summary() }}</span>
+    }
   </div>
-  @if (analysis()?.status === 'error') {
-    <mat-icon class="status-icon" aria-label="Has an error">error</mat-icon>
-  }
 </div>
 
-@if (analysis()?.message; as message) {
-  <p class="layer-summary layer-message" [title]="message">{{ message }}</p>
-} @else {
-  <p class="layer-summary">{{ summary() }}</p>
-}
-
 <div class="layer-footer">
-  <span class="shape-chip" [class.empty]="!analysis()?.outputShape">{{ outputShape() }}</span>
+  <span
+    class="shape-chip"
+    [class.empty]="!analysis()?.outputShape"
+  >{{ outputShape() }}</span>
   <span class="param-count">{{ params() }} params</span>
 </div>
 
@@ -43,6 +45,7 @@
     class="port output-port"
     fConnector
     fConnectorType="source"
+    [fConnectorSelfConnectable]="false"
     fConnectorConnectableSide="bottom"
     [fConnectorId]="outputId()"
   ></span>

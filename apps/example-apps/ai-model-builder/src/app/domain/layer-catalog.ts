@@ -192,6 +192,40 @@ const GLOBAL_AVG_POOL2D: ILayerDefinition = {
   countParams: noParams,
 };
 
+const GLOBAL_AVG_POOL1D: ILayerDefinition = {
+  type: ELayerType.GLOBAL_AVG_POOL1D,
+  name: 'GlobalAvgPool1D',
+  description: 'Averages a sequence over its steps into one feature vector.',
+  icon: 'density_small',
+  category: ELayerCategory.ATTENTION,
+  inputs: 1,
+  hasOutput: true,
+  defaultParams: {},
+  fields: [],
+  summarize: () => 'average over steps',
+  inferShape: ([input]) => {
+    const error = expectRank(input, 2, 'sequence × features');
+
+    return error ? fail(error) : ok([input[1]]);
+  },
+  countParams: noParams,
+};
+
+const IDENTITY: ILayerDefinition = {
+  type: ELayerType.IDENTITY,
+  name: 'Identity',
+  description: 'Passes the tensor through unchanged — a branching point for skip connections.',
+  icon: 'call_split',
+  category: ELayerCategory.CORE,
+  inputs: 1,
+  hasOutput: true,
+  defaultParams: {},
+  fields: [],
+  summarize: () => 'pass-through',
+  inferShape: identity,
+  countParams: noParams,
+};
+
 const FLATTEN: ILayerDefinition = {
   type: ELayerType.FLATTEN,
   name: 'Flatten',
@@ -231,7 +265,9 @@ const DROPOUT: ILayerDefinition = {
   inputs: 1,
   hasOutput: true,
   defaultParams: { rate: 0.3 },
-  fields: [{ kind: 'number', key: 'rate', label: 'Rate', min: 0, max: 0.9, step: 0.05 }],
+  fields: [
+    { kind: 'number', key: 'rate', label: 'Rate', min: 0, max: 0.9, step: 0.05, fractional: true },
+  ],
   summarize: (params) => `rate ${numberParam(params, 'rate')}`,
   inferShape: identity,
   countParams: noParams,
@@ -354,11 +390,13 @@ const OUTPUT: ILayerDefinition = {
 
 export const LAYER_CATALOG: Record<ELayerType, ILayerDefinition> = {
   [ELayerType.INPUT]: INPUT,
+  [ELayerType.IDENTITY]: IDENTITY,
   [ELayerType.EMBEDDING]: EMBEDDING,
   [ELayerType.DENSE]: DENSE,
   [ELayerType.CONV2D]: CONV2D,
   [ELayerType.MAX_POOL2D]: MAX_POOL2D,
   [ELayerType.GLOBAL_AVG_POOL2D]: GLOBAL_AVG_POOL2D,
+  [ELayerType.GLOBAL_AVG_POOL1D]: GLOBAL_AVG_POOL1D,
   [ELayerType.FLATTEN]: FLATTEN,
   [ELayerType.ACTIVATION]: ACTIVATION,
   [ELayerType.DROPOUT]: DROPOUT,

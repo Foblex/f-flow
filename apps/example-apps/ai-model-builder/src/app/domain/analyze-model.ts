@@ -6,9 +6,11 @@ import { TensorShape } from './tensor-shape';
 
 /**
  * `error` — the layer itself is misconfigured or misconnected;
- * `blocked` — the layer is fine but waits for an upstream layer that is not.
+ * `blocked` — the layer is fine but waits for an upstream layer that is not;
+ * `unused` — the layer builds, but nothing carries its tensor to an Output,
+ * so a framework would leave it out of the model.
  */
-export type LayerStatus = 'ok' | 'error' | 'blocked';
+export type LayerStatus = 'ok' | 'error' | 'blocked' | 'unused';
 
 export interface ILayerAnalysis {
   status: LayerStatus;
@@ -30,6 +32,7 @@ export interface IModelAnalysis {
   connectionShapes: ReadonlyMap<string, TensorShape | null>;
   /** Layers in execution order; layers caught in a cycle are appended last. */
   order: readonly string[];
+  /** Parameters of the layers the model is built from — unused layers are not counted. */
   totalParams: number;
   issues: readonly IModelIssue[];
   isValid: boolean;
@@ -78,6 +81,8 @@ export function analyzeModel(
     );
   }
 
+  markUnusedLayers(nodes, [...edges.values()], layers);
+
   const connectionShapes = new Map<string, TensorShape | null>();
   for (const [connectionId, edge] of edges) {
     connectionShapes.set(connectionId, layers.get(edge.sourceNodeId)?.outputShape ?? null);
@@ -86,7 +91,9 @@ export function analyzeModel(
   const issues = collectIssues(nodes, layers);
   let totalParams = 0;
   for (const layer of layers.values()) {
-    totalParams += layer.params;
+    if (layer.status !== 'unused') {
+      totalParams += layer.params;
+    }
   }
 
   return {
@@ -95,7 +102,9 @@ export function analyzeModel(
     order,
     totalParams,
     issues,
-    isValid: issues.length === 0 && [...layers.values()].every((layer) => layer.status === 'ok'),
+    isValid:
+      issues.length === 0 &&
+      [...layers.values()].every((layer) => layer.status === 'ok' || layer.status === 'unused'),
   };
 }
 
@@ -183,6 +192,11 @@ function analyzeLayer(
     };
   }
 
+  const paramError = validateParams(node);
+  if (paramError) {
+    return failed(paramError, inputShapes);
+  }
+
   const shapes = inputShapes as TensorShape[];
   const result = definition.inferShape(shapes, node.params);
   if ('error' in result) {
@@ -196,6 +210,71 @@ function analyzeLayer(
     params: definition.countParams(shapes, node.params),
     message: null,
   };
+}
+
+/** Hyperparameters can arrive from storage, so the bounds are checked here too, not only in the inspector. */
+function validateParams(node: ILayerNode): string | null {
+  for (const field of layerDefinition(node.type).fields) {
+    if (field.kind !== 'number') {
+      continue;
+    }
+
+    const value = Number(node.params[field.key]);
+    if (
+      !Number.isFinite(value) ||
+      value < field.min ||
+      (field.max !== undefined && value > field.max)
+    ) {
+      return `${field.label} is out of range`;
+    }
+    if (!field.fractional && !Number.isInteger(value)) {
+      return `${field.label} must be a whole number`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Once the model has an Output, a layer whose tensor reaches no Output is not
+ * part of the built model. Without any Output yet everything stays as is —
+ * the model is still being assembled and the missing Output is its own issue.
+ */
+function markUnusedLayers(
+  nodes: readonly ILayerNode[],
+  edges: readonly IEdge[],
+  layers: Map<string, ILayerAnalysis>,
+): void {
+  const reached = new Set(
+    nodes.filter((node) => node.type === ELayerType.OUTPUT).map((node) => node.id),
+  );
+  if (!reached.size) {
+    return;
+  }
+
+  const incoming = new Map<string, string[]>();
+  for (const edge of edges) {
+    incoming.set(edge.targetNodeId, [
+      ...(incoming.get(edge.targetNodeId) ?? []),
+      edge.sourceNodeId,
+    ]);
+  }
+
+  const pending = [...reached];
+  while (pending.length) {
+    for (const source of incoming.get(pending.pop() as string) ?? []) {
+      if (!reached.has(source)) {
+        reached.add(source);
+        pending.push(source);
+      }
+    }
+  }
+
+  for (const [id, layer] of layers) {
+    if (layer.status === 'ok' && !reached.has(id)) {
+      layers.set(id, { ...layer, status: 'unused', message: 'Not connected to an Output' });
+    }
+  }
 }
 
 function failed(message: string, inputShapes: readonly (TensorShape | null)[]): ILayerAnalysis {

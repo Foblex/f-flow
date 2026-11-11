@@ -1,46 +1,71 @@
-// `--layer-color` comes from the global `[data-category]` rules
+// M3 outlined card. `--layer-color` / `--layer-container` come from the global
+// `[data-category]` rules. The size is fixed (224 × 84): the studio lays nodes out
+// with the same constants, and a problem replaces the supporting line instead of
+// adding one.
 :host {
+  // the error ring and the elevation share `box-shadow`
+  --layer-node-ring: 0 0 0 0 transparent;
+  --layer-node-elevation: 0 0 0 0 transparent;
+
   position: relative;
-  display: grid;
+  display: flex;
   box-sizing: border-box;
   width: 224px;
-  gap: 8px;
-  padding: 12px 14px 12px;
-  color: var(--model-text);
-  background: var(--model-surface);
-  border: 1px solid var(--model-border);
+  height: 84px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
-  box-shadow: var(--model-shadow-sm);
+  box-shadow: var(--layer-node-ring), var(--layer-node-elevation);
   cursor: grab;
-  transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
-
-  &::before {
-    position: absolute;
-    top: 14px;
-    bottom: 14px;
-    left: -1px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: var(--layer-color);
-    content: '';
-  }
+  transition: box-shadow 120ms ease;
 
   &:hover {
-    border-color: color-mix(in srgb, var(--layer-color) 45%, var(--model-border));
-    box-shadow: var(--model-shadow-md);
+    --layer-node-elevation: var(--mat-sys-level1);
   }
 
+  // the library puts `f-selected` on the `fNode` host
+  &.f-selected {
+    --layer-node-elevation: var(--mat-sys-level2);
+
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  // 2px error border: the 1px border plus a 1px inset ring, so the card keeps its size
   &[data-status='error'] {
-    border-color: color-mix(in srgb, var(--model-danger) 65%, var(--model-border));
+    --layer-node-ring: inset 0 0 0 1px var(--mat-sys-error);
+
+    border-color: var(--mat-sys-error);
+
+    .layer-tile {
+      color: var(--mat-sys-error);
+      background: var(--mat-sys-error-container);
+    }
   }
 
   &[data-status='blocked'] {
-    .layer-header,
-    .layer-summary,
-    .layer-footer {
-      opacity: 0.62;
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--mat-sys-outline);
+  }
+
+  &[data-status='unused'] {
+    opacity: 0.6;
+
+    .param-count {
+      text-decoration: line-through;
+    }
+  }
+
+  &[data-status='blocked'],
+  &[data-status='unused'] {
+    .layer-tile {
+      color: var(--mat-sys-on-surface-variant);
+      background: var(--mat-sys-surface-container-highest);
     }
   }
 }
@@ -52,63 +77,55 @@
   min-width: 0;
 }
 
-.layer-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  place-items: center;
+.layer-tile {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   color: var(--layer-color);
-  background: color-mix(in srgb, var(--layer-color) 13%, transparent);
-  border-radius: 9px;
+  background: var(--layer-container);
+  border-radius: 8px;
 
   .mat-icon {
     width: 20px;
     height: 20px;
     font-size: 20px;
   }
+
+  .filled {
+    font-variation-settings: 'FILL' 1;
+  }
 }
 
-.layer-title {
-  display: grid;
+.layer-text {
+  display: flex;
   min-width: 0;
   flex: 1 1 auto;
-
-  span {
-    color: var(--layer-color);
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 14px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  strong {
-    overflow: hidden;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 19px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  flex-direction: column;
 }
 
-.status-icon {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  color: var(--model-danger);
-  font-size: 18px;
-}
-
-.layer-summary {
-  margin: 0;
+.layer-label,
+.layer-supporting {
   overflow: hidden;
-  color: var(--model-text-muted);
-  font-size: 12px;
-  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.layer-label {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+}
+
+.layer-supporting {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+
+  &.is-error {
+    color: var(--mat-sys-error);
+  }
 }
 
 .layer-footer {
@@ -116,86 +133,88 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .shape-chip {
-  padding: 2px 8px;
-  color: var(--model-text);
-  background: var(--model-surface-raised);
-  border: 1px solid var(--model-border);
+  overflow: hidden;
+  padding: 1px 6px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
   border-radius: 6px;
-  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+  font: 500 11px/16px var(--model-mono-font);
+  text-overflow: ellipsis;
   white-space: nowrap;
 
+  // no output shape yet: same box, dashed outline instead of the fill
   &.empty {
-    color: var(--model-text-subtle);
+    padding: 0 5px;
+    color: var(--mat-sys-on-surface-variant);
+    background: transparent;
+    border: 1px dashed var(--mat-sys-outline);
   }
 }
 
 .param-count {
-  color: var(--model-text-subtle);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
   white-space: nowrap;
 }
 
-.layer-message {
-  color: var(--model-danger);
-  font-weight: 500;
-
-  :host([data-status='blocked']) & {
-    color: var(--model-text-subtle);
-    font-style: italic;
-  }
-}
-
+// Ports: hollow while free, filled with a surface ring once connected.
+// While a connection is dragged the library marks the valid targets
+// `f-connector-connectable`; a single-connection target that is already taken
+// is `f-connector-not-connectable`.
+// Every state draws its ring with `box-shadow`, so the port box never changes size.
 .port {
   position: absolute;
   width: 12px;
   height: 12px;
-  box-sizing: border-box;
-  background: var(--model-surface);
-  border: 2px solid var(--layer-color);
+  background: var(--mat-sys-surface-container-lowest);
   border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--layer-color);
   cursor: crosshair;
   transition:
-    transform 120ms ease,
-    background 120ms ease;
+    background 120ms ease,
+    box-shadow 120ms ease;
 
-  &:hover,
-  &.f-connector-connectable {
-    transform: scale(1.25);
+  &.f-connector-connected {
+    background: var(--layer-color);
+    box-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest);
   }
+
+  &.f-connector-connectable {
+    background: var(--mat-sys-primary);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
+  }
+}
+
+:host-context(.f-connections-dragging) .port.f-connector-not-connectable {
+  background: var(--mat-sys-outline);
+  box-shadow: none;
+  opacity: 0.4;
 }
 
 .input-port {
   top: -7px;
   translate: -50% 0;
-
-  &.f-connector-connected {
-    background: var(--layer-color);
-  }
 }
 
 .output-port {
   bottom: -7px;
   left: 50%;
   translate: -50% 0;
-  background: var(--layer-color);
 }
 
+// merge inputs are numbered; the number sits above the card, beside its port
 .port-label {
   position: absolute;
-  top: 13px;
-  left: 50%;
-  translate: -50% 0;
-  color: var(--model-text-subtle);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
+  bottom: 6px;
+  left: calc(100% + 2px);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
   pointer-events: none;
 }
