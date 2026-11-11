@@ -8,6 +8,7 @@
 f-flow {
   @include flow-theme.connection($scoped: false);
   @include flow-theme.connection-markers($scoped: false);
+  @include flow-theme.selection-area($scoped: false);
 }
 
 // Angular Material 3: system tokens (`--mat-sys-*`) follow `color-scheme`,
@@ -113,6 +114,9 @@ body {
   --ff-connection-selected-color: var(--mat-sys-primary);
   --ff-connection-hover-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
   --ff-snap-connection-color: var(--mat-sys-outline);
+  // the Shift + drag rectangle
+  --ff-selection-area-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  --ff-selection-area-border-color: var(--mat-sys-primary);
   background: var(--mat-sys-surface-container);
 
   // connection content is themed through the library tokens; `.tensor-chip` adds the typography
@@ -135,6 +139,10 @@ body {
 
 .f-node.f-dragging {
   cursor: grabbing;
+}
+
+.f-selection-area {
+  border-radius: 4px;
 }
 
 .f-connection .tensor-chip {

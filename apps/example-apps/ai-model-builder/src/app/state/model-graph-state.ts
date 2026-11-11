@@ -41,6 +41,38 @@ function toRecord<T extends { id: string }>(items: readonly T[]): Record<string,
 }
 
 /**
+ * Blocks that hold no layer — directly or inside a nested block — once the
+ * given layers and blocks are gone. A removed block un-parents its children,
+ * so a layer only fills the blocks up to the first removed one.
+ */
+function emptyBlockIds(
+  layers: readonly ILayerNode[],
+  blocks: readonly ILayerBlock[],
+  removedLayers: ReadonlySet<string>,
+  removedBlocks: ReadonlySet<string>,
+): string[] {
+  const parentOf = new Map(
+    blocks
+      .filter((block) => !removedBlocks.has(block.id))
+      .map((block) => [block.id, block.parentId ?? null]),
+  );
+  const filled = new Set<string>();
+  for (const layer of layers) {
+    if (removedLayers.has(layer.id)) {
+      continue;
+    }
+
+    let blockId = layer.parentId ?? null;
+    while (blockId && parentOf.has(blockId) && !filled.has(blockId)) {
+      filled.add(blockId);
+      blockId = parentOf.get(blockId) ?? null;
+    }
+  }
+
+  return [...parentOf.keys()].filter((id) => !filled.has(id));
+}
+
+/**
  * The graph records of the model — layers, blocks, tensor connections,
  * selection and viewport, with undo/redo — owned by the Foblex Flow state
  * plugin. Finished gestures (connect, reassign, move, drop into a block,
@@ -105,11 +137,15 @@ export class ModelGraphState extends FFlowState<ILayerNode, TensorConnection, IL
       nodes[layer.id] = { ...layer, parentId: id };
     }
 
-    this.commit({
-      ...shape,
-      nodes,
-      groups: { ...shape.groups, [id]: block },
-      selection: { nodeIds: [], groupIds: [id], connectionIds: [] },
+    // layers taken from several blocks may leave one of them empty: it goes in the same undo step
+    this.batch(() => {
+      this.commit({
+        ...shape,
+        nodes,
+        groups: { ...shape.groups, [id]: block },
+        selection: { nodeIds: [], groupIds: [id], connectionIds: [] },
+      });
+      this.applyRemoval({});
     });
 
     return id;
@@ -118,6 +154,14 @@ export class ModelGraphState extends FFlowState<ILayerNode, TensorConnection, IL
   /** Removes a block together with its layers and nested blocks, as one undo step. */
   public removeBlock(id: string): void {
     this.applyRemoval(this._withBlockContents([], [id]));
+  }
+
+  /** A saved document keeps the invariant too: a block without layers is dropped on load. */
+  public override load(data: Partial<ModelGraphSnapshot>): void {
+    const empty = new Set(emptyBlockIds(data.nodes ?? [], data.groups ?? [], new Set(), new Set()));
+    super.load(
+      empty.size ? { ...data, groups: data.groups?.filter((block) => !empty.has(block.id)) } : data,
+    );
   }
 
   /** Deleting a selected block deletes what it contains; `ungroupBlock` keeps the layers. */
@@ -185,9 +229,37 @@ export class ModelGraphState extends FFlowState<ILayerNode, TensorConnection, IL
    */
   public override applyDropToGroup(event: FDropToGroupEvent): void {
     const blockId = this._blockOf(event.targetGroupId);
-    if (blockId) {
-      super.applyDropToGroup(new FDropToGroupEvent(blockId, event.nodeIds, event.dropPosition));
+    if (!blockId) {
+      return;
     }
+
+    // moving a block's last layer into another block empties it: it goes in the same undo step
+    this.batch(() => {
+      super.applyDropToGroup(new FDropToGroupEvent(blockId, event.nodeIds, event.dropPosition));
+      this.applyRemoval({});
+    });
+  }
+
+  /**
+   * A block cannot exist without layers: every removal — of layers, of a
+   * nested block, ungrouping — also removes the blocks it leaves empty, in
+   * the same undo step.
+   */
+  protected override applyRemoval(items: {
+    nodeIds?: string[];
+    groupIds?: string[];
+    connectionIds?: string[];
+  }): void {
+    const { nodes, groups } = this.currentShape();
+    const groupIds = items.groupIds ?? [];
+    const emptied = emptyBlockIds(
+      Object.values(nodes),
+      Object.values(groups),
+      new Set(items.nodeIds),
+      new Set(groupIds),
+    );
+
+    super.applyRemoval({ ...items, groupIds: [...groupIds, ...emptied] });
   }
 
   /** A palette layer dropped onto the canvas — or into a block — gets default hyperparameters. */

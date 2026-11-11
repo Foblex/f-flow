@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  DOCUMENT,
   effect,
   inject,
   Injector,
@@ -60,6 +61,8 @@ const LAYER_HALF_SIZE: IPoint = { x: 112, y: 42 };
 const BLOCK_HALF_HEIGHT = 240;
 const CASCADE_STEP = 28;
 const CASCADE_LENGTH = 6;
+// entering or leaving full screen may resize the page several times in a row
+const FULLSCREEN_SETTLE_MS = 150;
 
 /**
  * The graph as a template load left it. Rendering the new blocks amends their
@@ -117,6 +120,8 @@ interface ITemplateUndoOffer {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(keydown)': 'handleShortcut($event)',
+    '(document:fullscreenchange)': 'fitOnFullscreenChange()',
+    '(window:resize)': 'fitOnFullscreenChange()',
   },
 })
 export class ModelStudio {
@@ -135,8 +140,12 @@ export class ModelStudio {
   /** An arrange is awaiting Dagre; a second one would race it. */
   protected readonly isArranging = signal(false);
 
+  private readonly _document = inject(DOCUMENT);
   private _hasRendered = false;
   private _cascade = 0;
+  private _wasFullscreen = this._isFullscreen();
+  private _isFullscreenFitPending = false;
+  private _fullscreenFitTimer: ReturnType<typeof setTimeout> | undefined;
   /** The Undo the snack bar offers after a template load, while the graph is still that load. */
   private _templateUndo: ITemplateUndoOffer | null = null;
 
@@ -170,6 +179,30 @@ export class ModelStudio {
 
     // a programmatic view change, not something to undo
     this._canvas()?.fitToScreen(FIT_PADDING, !isFirstRender, false);
+  }
+
+  /**
+   * Entering or leaving full screen frames the model again. On the portal the
+   * example runs in an iframe and the portal puts its own frame into full
+   * screen, so the iframe never gets `fullscreenchange` — only a resize to the
+   * size of the screen. Either signal counts; ordinary resizes don't refit.
+   */
+  protected fitOnFullscreenChange(): void {
+    const isFullscreen = this._isFullscreen();
+    if (isFullscreen !== this._wasFullscreen) {
+      this._wasFullscreen = isFullscreen;
+      this._isFullscreenFitPending = true;
+    }
+    if (!this._isFullscreenFitPending) {
+      return;
+    }
+
+    // the transition can arrive as several resizes: fit once they settle
+    clearTimeout(this._fullscreenFitTimer);
+    this._fullscreenFitTimer = setTimeout(() => {
+      this._isFullscreenFitPending = false;
+      this._canvas()?.fitToScreen(FIT_PADDING, true);
+    }, FULLSCREEN_SETTLE_MS);
   }
 
   protected connectionShape(connectionId: string): TensorShape | null {
@@ -418,6 +451,20 @@ export class ModelStudio {
   private _select(id: string): void {
     this.store.selectLayer(id);
     this._flow()?.select([id], [], false);
+  }
+
+  /** Its own full screen, or a frame (the portal's iframe) that covers the whole screen. */
+  private _isFullscreen(): boolean {
+    const view = this._document.defaultView;
+    if (this._document.fullscreenElement) {
+      return true;
+    }
+
+    return (
+      !!view &&
+      view.innerWidth >= view.screen.width - 1 &&
+      view.innerHeight >= view.screen.height - 1
+    );
   }
 
   /** Where focus goes when the control that had it disappears (a menu item, a snack bar, a row). */
