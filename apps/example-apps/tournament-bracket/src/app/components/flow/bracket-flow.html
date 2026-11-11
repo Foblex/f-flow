@@ -20,7 +20,7 @@
       <div class="bracket-node"
            fNode
            [fNodeId]="match.id"
-           [fNodeTransform]="match.position!"
+           [fNodeTransform]="positions().get(match.id)"
            fConnector
            [fConnectorId]="match.id"
            [fNodeDraggingDisabled]="true">

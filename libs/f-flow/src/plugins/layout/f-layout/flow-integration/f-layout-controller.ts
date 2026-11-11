@@ -21,9 +21,10 @@ interface IFlowRegistration {
   raf2: number | null;
   unsubs: (() => void)[];
   runId: number;
-  // layout passes that started and have not finished yet (auto or explicit relayout)
-  activeRuns: number;
-  // failsafe for the lifecycle hold: armed while a pass is owed, see _syncPendingLayout
+  // The newest pass that has started and not finished (auto or explicit relayout).
+  // Only it can still be applied — an older one is discarded — so only it is owed.
+  owedRunId: number | null;
+  // failsafe for the lifecycle hold: armed while that pass is running, see _syncHoldFailsafe
   holdTimeoutId: ReturnType<typeof setTimeout> | null;
   isHoldExpired: boolean;
   isApplying: boolean;
@@ -64,7 +65,7 @@ export class FLayoutController {
       raf2: null,
       unsubs: [],
       runId: 0,
-      activeRuns: 0,
+      owedRunId: null,
       holdTimeoutId: null,
       isHoldExpired: false,
       isApplying: false,
@@ -173,6 +174,8 @@ export class FLayoutController {
     }
 
     this._cancelAnimationFrames(registration);
+    // the scheduled pass supersedes whatever is still running: it is what the flow is owed now
+    registration.owedRunId = null;
     registration.timeoutId = setTimeout(() => {
       registration.timeoutId = null;
       this._runAfterNextPaint(registration, () => void this._relayoutFlowIfReady(flowId));
@@ -213,12 +216,14 @@ export class FLayoutController {
 
     // The pass is owed to the flow from here until it has been applied (or
     // found nothing to move, or failed): the render lifecycle waits for it.
-    registration.activeRuns++;
+    // A newer pass takes the slot over — and gets a failsafe window of its own.
+    const runId = ++registration.runId;
+    registration.owedRunId = runId;
+    this._clearHoldFailsafe(registration);
     this._syncPendingLayout(flowId, registration);
 
     try {
       const graph = normalizeFlowLayoutData(registration.flow.getState({ measuredSize: true }));
-      const runId = ++registration.runId;
       const result = await this._engine.calculate(graph.nodes, graph.connections, {
         flowId,
         mode: this._engine.getMode(),
@@ -250,43 +255,52 @@ export class FLayoutController {
         });
       }
     } finally {
-      registration.activeRuns--;
+      if (registration.owedRunId === runId) {
+        registration.owedRunId = null;
+      }
       this._syncPendingLayout(flowId, registration);
     }
   }
 
   /**
    * Mirrors "this flow is owed a layout pass" into its store: a pass is
-   * scheduled (timer or frames) or running. The flag is read from the live
-   * registration — a run that began before the flow was re-registered must not
-   * clear what the new registration has just raised.
+   * scheduled (timer or frames) or the newest started one is still running.
+   * The flag is read from the live registration — a run that began before the
+   * flow was re-registered must not clear what the new registration has raised.
    */
   private _syncPendingLayout(flowId: string, registration: IFlowRegistration): void {
     const live = this._flows.get(flowId);
     const owner = live?.store === registration.store ? live : undefined;
-    const isOwed =
-      !!owner &&
-      (owner.timeoutId !== null ||
-        owner.raf1 !== null ||
-        owner.raf2 !== null ||
-        owner.activeRuns > 0);
 
-    if (owner) {
-      this._syncHoldFailsafe(owner, isOwed);
+    if (!owner) {
+      registration.store.setPendingLayout(false);
+
+      return;
     }
 
-    registration.store.setPendingLayout(isOwed && !owner?.isHoldExpired);
+    const isScheduled = owner.timeoutId !== null || owner.raf1 !== null || owner.raf2 !== null;
+    const isRunning = owner.owedRunId !== null;
+
+    this._syncHoldFailsafe(flowId, owner, isRunning);
+
+    registration.store.setPendingLayout(isScheduled || (isRunning && !owner.isHoldExpired));
   }
 
   /**
    * A pass that never finishes (an engine whose `calculate()` neither resolves
-   * nor rejects) must not hold the render lifecycle forever. The window opens
-   * when a pass first becomes owed and is not extended by reschedules; once it
-   * expires the flow stops waiting until everything owed has settled, and the
-   * next pass gets a fresh window. A late result is still applied as usual.
+   * nor rejects) must not hold the render lifecycle forever. The window runs
+   * only while a pass is actually running: the scheduled phase cannot hang on
+   * its own — it waits for the same frames the lifecycle's own pass waits for —
+   * so a background tab or a long progressive mount must not use the window up.
+   * When it expires that pass is written off; the next one gets a fresh window,
+   * and a late result is still applied as usual.
    */
-  private _syncHoldFailsafe(registration: IFlowRegistration, isOwed: boolean): void {
-    if (!isOwed) {
+  private _syncHoldFailsafe(
+    flowId: string,
+    registration: IFlowRegistration,
+    isRunning: boolean,
+  ): void {
+    if (!isRunning) {
       this._clearHoldFailsafe(registration);
 
       return;
@@ -299,7 +313,7 @@ export class FLayoutController {
     registration.holdTimeoutId = setTimeout(() => {
       registration.holdTimeoutId = null;
       registration.isHoldExpired = true;
-      registration.store.setPendingLayout(false);
+      this._syncPendingLayout(flowId, registration);
     }, this._holdFailsafeMs);
   }
 

@@ -4,9 +4,10 @@ import {
   computed,
   effect,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
-import { SizeExtensions } from '@foblex/2d';
+import { IPoint, SizeExtensions } from '@foblex/2d';
 import {
   FCanvasComponent,
   FFlowComponent,
@@ -49,6 +50,9 @@ export class BracketFlow {
   protected readonly state = inject(TournamentBracketState);
   protected readonly controller = inject(BracketController);
 
+  // Positions live in a signal so the template re-renders as soon as a layout lands.
+  protected readonly positions = signal<ReadonlyMap<string, IPoint>>(new Map());
+
   protected readonly hasHighlight = computed(() => this.state.highlightedMatchIds().size > 0);
 
   protected readonly highlightedMatchIds = this.state.highlightedMatchIds;
@@ -76,7 +80,8 @@ export class BracketFlow {
       this.controller.initialize(flow, canvas, zoom);
     }
 
-    void this._applyLayout(this.state.algorithm());
+    // The only place that fits: the flow reports every layout through (fFullRendered).
+    this.controller.fitToScreen();
   }
 
   protected onMatchClick(matchId: string): void {
@@ -135,18 +140,9 @@ export class BracketFlow {
       return;
     }
 
-    const positionMap = new Map(result.nodes.map((n) => [n.id, n.position]));
-
-    matches.forEach((match) => {
-      const pos = positionMap.get(match.id);
-
-      if (pos) {
-        match.position = pos;
-      }
-    });
-
-    this.controller.redraw();
-
-    setTimeout(() => this.controller.fitToScreen(), 50);
+    // Re-arm the render lifecycle: (fFullRendered) fires again once the new positions
+    // are rendered, and flowRendered() fits them — one fit per layout, no timers.
+    this._flow()?.reset();
+    this.positions.set(new Map(result.nodes.map((n) => [n.id, n.position])));
   }
 }

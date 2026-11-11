@@ -84,7 +84,11 @@ class SpecLayoutEngine extends FLayoutEngine {
   // manual mode by default; the auto-mode specs override the providers
   providers: [provideFLayout(SpecLayoutEngine)],
   template: `
-    <f-flow style="display: block; width: 800px; height: 600px" (fFullRendered)="onFullRendered()">
+    <f-flow
+      style="display: block; width: 800px; height: 600px"
+      (fNodesRendered)="onNodesRendered()"
+      (fFullRendered)="onFullRendered()"
+    >
       <f-canvas>
         @for (n of nodes; track n.id) {
           <div
@@ -102,18 +106,27 @@ class SpecLayoutEngine extends FLayoutEngine {
 })
 class LayoutHostComponent {
   public readonly engine = inject(SpecLayoutEngine);
-  public readonly nodes = [
+  public nodes = [
     { id: 'a', position: { x: 0, y: 0 } },
     { id: 'b', position: { x: 0, y: 0 } },
   ];
   public fullRenderedCount = 0;
+  public transformsAtNodesRendered: string[] = [];
   public transformsAtFullRendered: string[] = [];
+
+  public onNodesRendered(): void {
+    this.transformsAtNodesRendered = this._transforms();
+  }
 
   public onFullRendered(): void {
     this.fullRenderedCount++;
-    this.transformsAtFullRendered = Array.from(
-      document.querySelectorAll<HTMLElement>('.f-node'),
-    ).map((node) => node.style.transform);
+    this.transformsAtFullRendered = this._transforms();
+  }
+
+  private _transforms(): string[] {
+    return Array.from(document.querySelectorAll<HTMLElement>('.f-node')).map(
+      (node) => node.style.transform,
+    );
   }
 }
 
@@ -153,6 +166,7 @@ describe('render lifecycle and the layout plugin (issue #344)', () => {
     const host = fixture.componentInstance;
     expect(host.engine.calls).toBe(1);
     expect(host.fullRenderedCount).toBe(1);
+    expect(host.transformsAtNodesRendered).toEqual(LAID_OUT);
     expect(host.transformsAtFullRendered).toEqual(LAID_OUT);
     expect(storeOf(fixture).hasPendingLayout).toBe(false);
   });
@@ -222,18 +236,83 @@ describe('render lifecycle and the layout plugin (issue #344)', () => {
     expect(store.hasPendingLayout).toBe(false);
   });
 
-  it('does not fire the lifecycle again for a relayout after it has latched', async () => {
+  it('leaves a latched lifecycle alone: a later relayout neither refires it nor reruns the nodes pass', async () => {
+    const fixture = await createHost(EFLayoutMode.AUTO);
+    await settle(fixture);
+
+    const host = fixture.componentInstance;
+    const store = storeOf(fixture);
+    expect(host.fullRenderedCount).toBe(1);
+    const connectionsRevision = store.connectionsRevision;
+
+    // moves nothing, so the only thing that could bump the revision is a rerun nodes pass
+    await host.engine.relayout();
+    await settle(fixture, 60);
+
+    expect(host.fullRenderedCount).toBe(1);
+    expect(store.hasPendingLayout).toBe(false);
+    expect(store.connectionsRevision).toBe(connectionsRevision);
+  });
+
+  it('holds the lifecycle again after flow.reset() until the new graph is laid out', async () => {
     const fixture = await createHost(EFLayoutMode.AUTO);
     await settle(fixture);
 
     const host = fixture.componentInstance;
     expect(host.fullRenderedCount).toBe(1);
 
-    await host.engine.relayout();
-    await settle(fixture, 60);
+    fixture.debugElement.query(By.directive(FFlowComponent)).componentInstance.reset();
+    host.nodes = [
+      { id: 'c', position: { x: 0, y: 0 } },
+      { id: 'd', position: { x: 0, y: 0 } },
+    ];
+    host.transformsAtFullRendered = [];
+    await settle(fixture);
 
+    expect(host.fullRenderedCount).toBe(2);
+    expect(host.transformsAtFullRendered).toEqual(LAID_OUT);
+  });
+
+  it('owes only the newest pass: a superseded one still running does not keep the hold', async () => {
+    const fixture = await createHost(EFLayoutMode.MANUAL);
+    const host = fixture.componentInstance;
+    const store = storeOf(fixture);
+
+    host.engine.delayMs = 400;
+    const superseded = host.engine.relayout();
+    host.engine.delayMs = 20;
+    await host.engine.relayout();
+
+    // the first pass is still calculating, but its result can no longer be applied
+    expect(store.hasPendingLayout).toBe(false);
+
+    await superseded;
+    expect(store.hasPendingLayout).toBe(false);
+  });
+
+  it('does not spend the failsafe window on a pass that has not started running', async () => {
+    const fixture = await createHost(EFLayoutMode.AUTO, 100);
+    const host = fixture.componentInstance;
+    const store = storeOf(fixture);
+
+    // keeps the scheduled pass from starting, the way a long progressive mount
+    // (or a background tab with paused frames) does
+    store.beginProgressiveRender();
+    await wait(300);
+    fixture.detectChanges();
+
+    // three failsafe windows have passed, but nothing was running: still owed
+    expect(host.engine.calls).toBe(0);
+    expect(store.hasPendingLayout).toBe(true);
+    expect(host.fullRenderedCount).toBe(0);
+
+    store.endProgressiveRender();
+    host.engine.delayMs = 20;
+    await settle(fixture);
+
+    expect(host.engine.calls).toBe(1);
     expect(host.fullRenderedCount).toBe(1);
-    expect(storeOf(fixture).hasPendingLayout).toBe(false);
+    expect(host.transformsAtFullRendered).toEqual(LAID_OUT);
   });
 
   it('stops waiting for a layout pass that never finishes', async () => {
@@ -256,6 +335,25 @@ describe('render lifecycle and the layout plugin (issue #344)', () => {
     expect(storeOf(fixture).hasPendingLayout).toBe(false);
     expect(host.fullRenderedCount).toBe(1);
     expect(host.transformsAtFullRendered).toEqual(NOT_LAID_OUT);
+  });
+
+  it('holds the next pass again after a hung one was written off', async () => {
+    const fixture = await createHost(EFLayoutMode.MANUAL, 100);
+    const host = fixture.componentInstance;
+    const store = storeOf(fixture);
+
+    host.engine.shouldHang = true;
+    void host.engine.relayout();
+    await wait(160);
+    expect(store.hasPendingLayout).toBe(false);
+
+    // the hung pass never settles; a new one must not inherit its expired window
+    host.engine.shouldHang = false;
+    host.engine.delayMs = 40;
+    const next = host.engine.relayout();
+    expect(store.hasPendingLayout).toBe(true);
+    await next;
+    expect(store.hasPendingLayout).toBe(false);
   });
 
   it('gives the next pass a fresh window after the failsafe has expired', async () => {

@@ -290,10 +290,21 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     new FChannelHub(
       this._componentsStore.nodesChanges$,
       this._componentsStore.progressiveRenderChanges$,
-      this._componentsStore.pendingLayoutChanges$,
     )
       .pipe(notifyOnStart(), afterNextPaint())
       .listen(this._destroyRef, () => this._runNodesPass());
+
+    // The pending-layout flag only matters to a lifecycle that has not latched:
+    // when it clears, the pass it held back has to run. Once latched, a layout
+    // pass redraws what it moved on its own — rerunning the nodes pass on every
+    // flip would add full-scope connection redraws to each relayout.
+    new FChannelHub(this._componentsStore.pendingLayoutChanges$)
+      .pipe(afterNextPaint())
+      .listen(this._destroyRef, () => {
+        if (!this._renderLifecycle.isNodesRendered) {
+          this._runNodesPass();
+        }
+      });
   }
 
   private _runNodesPass(): void {
@@ -312,8 +323,8 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     // The layout plugin still owes this flow a pass: latching the one-shot
     // lifecycle now would emit fNodesRendered/fFullRendered for the pre-layout
     // geometry, and a fit called from the handler would be wrong as soon as the
-    // layout moves the nodes. The flag notifies this hub when it clears, so the
-    // pass reruns then. A latched lifecycle is not held back by later passes.
+    // layout moves the nodes. The flag has its own listener, which reruns this
+    // pass when it clears. A latched lifecycle is not held back by later passes.
     if (this._componentsStore.hasPendingLayout && !this._renderLifecycle.isNodesRendered) {
       return;
     }
