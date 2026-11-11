@@ -1,0 +1,719 @@
+@use '@angular/material' as mat;
+
+// A floating instrument panel: a blueprint strip with the part's symbol, an LCD readout,
+// then the controls. The studio places and sizes it; the body scrolls between the
+// header and the footer.
+:host {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 24px;
+  box-shadow: var(--circuit-float-shadow);
+}
+
+.filled {
+  font-variation-settings: 'FILL' 1;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// header: a strip of the drawing sheet with the symbol on it
+
+.sheet-header {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 128px;
+  color: var(--circuit-ink);
+  background-color: var(--circuit-canvas);
+  background-image:
+    linear-gradient(var(--circuit-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--circuit-grid-minor) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &.is-compact {
+    height: 88px;
+  }
+}
+
+.sheet-heading {
+  position: absolute;
+  top: 16px;
+  right: 64px;
+  left: 20px;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.sheet-title {
+  overflow: hidden;
+  margin: 0;
+  color: var(--circuit-ink);
+  font-family: var(--circuit-mono-font);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  outline: none;
+
+  // focused only when the control that had the focus went away
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.sheet-subtitle {
+  overflow: hidden;
+  color: var(--circuit-ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hide-button {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--circuit-ink-muted),
+      state-layer-color: var(--circuit-ink),
+    )
+  );
+
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+// the board symbol drawn large, 3 : 1 like the part box (ground is square); it takes the
+// header's ink, so a blown fuse's own error colour (part-symbol's `.is-blown`) shows here too
+.hero {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: 222px;
+  height: 74px;
+  translate: -50% 0;
+  transition: opacity 150ms ease;
+
+  &.is-square {
+    width: 72px;
+    height: 72px;
+  }
+
+  // the rename field and its error take the strip
+  &.is-hidden {
+    opacity: 0;
+  }
+}
+
+.wire-hero {
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.wire-line {
+  stroke: var(--circuit-ink);
+  stroke-width: 1.4;
+}
+
+.wire-current {
+  stroke: var(--circuit-current);
+  stroke-width: 2.4;
+  stroke-dasharray: 0 8;
+  animation: wire-current 900ms linear infinite;
+
+  &.is-short {
+    stroke: var(--mat-sys-error);
+  }
+}
+
+.wire-terminal {
+  fill: var(--circuit-ink);
+}
+
+@keyframes wire-current {
+  from {
+    stroke-dashoffset: 8;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.rename-field {
+  @include mat.form-field-density(-2);
+  @include mat.form-field-overrides(
+    (
+      container-text-font: var(--circuit-mono-font),
+      container-text-size: 18px,
+      container-text-weight: 700,
+      outlined-input-text-color: var(--circuit-ink),
+      outlined-label-text-color: var(--circuit-ink-muted),
+      outlined-hover-label-text-color: var(--circuit-ink-muted),
+      outlined-outline-color: var(--circuit-ink-muted),
+      outlined-hover-outline-color: var(--circuit-ink),
+    )
+  );
+
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 16px;
+  width: 200px;
+}
+
+// body
+
+.sheet-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// LCD readout: dim captions over big mono digits, as many equal columns as values
+.lcd {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--circuit-lcd-ink);
+  background: var(--circuit-lcd-bg);
+  border-radius: 12px;
+  font-family: var(--circuit-mono-font);
+}
+
+.lcd-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.lcd-label {
+  color: var(--circuit-lcd-dim);
+  font-size: 10px;
+  letter-spacing: 1px;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+
+.lcd-value {
+  overflow: hidden;
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  .is-alert & {
+    color: var(--mat-sys-error);
+  }
+}
+
+.lcd-unit {
+  margin-left: 0.25em;
+  font-size: 12px;
+}
+
+// rating gauge: a thin rail with quarter ticks; past the rating the scale runs on in red
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gauge-track {
+  position: relative;
+  height: 14px;
+}
+
+.gauge-rail,
+.gauge-over,
+.gauge-fill,
+.gauge-mark {
+  position: absolute;
+}
+
+.gauge-rail {
+  top: 6px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--mat-sys-outline-variant);
+}
+
+.gauge-over {
+  top: 4px;
+  right: 0;
+  height: 6px;
+  background: color-mix(in srgb, var(--mat-sys-error) 30%, transparent);
+}
+
+.gauge-fill {
+  top: 5px;
+  left: 0;
+  height: 4px;
+  background: var(--mat-sys-primary);
+  border-radius: 2px;
+  transition: width 200ms ease;
+
+  .is-over & {
+    background: var(--mat-sys-error);
+  }
+}
+
+.gauge-mark {
+  top: 4px;
+  width: 1px;
+  height: 6px;
+  background: var(--mat-sys-outline);
+
+  &.is-major {
+    top: 2px;
+    width: 2px;
+    height: 10px;
+  }
+
+  &.is-rating {
+    background: var(--mat-sys-error);
+  }
+
+  .is-over &.is-rating {
+    top: 0;
+    height: 14px;
+  }
+}
+
+.gauge-scale {
+  position: relative;
+  height: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-family: var(--circuit-mono-font);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.gauge-label {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+
+  &.is-rating {
+    color: var(--mat-sys-error);
+  }
+}
+
+// what is wrong, and the fix
+
+.notice {
+  --notice-surface: var(--mat-sys-surface-container-highest);
+  --notice-ink: var(--mat-sys-on-surface-variant);
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  color: var(--notice-ink);
+  background: var(--notice-surface);
+  border-radius: 16px;
+
+  &[data-tone='error'] {
+    --notice-surface: var(--mat-sys-error-container);
+    --notice-ink: var(--mat-sys-on-error-container);
+  }
+
+  &[data-tone='warning'] {
+    --notice-surface: var(--mat-sys-tertiary-container);
+    --notice-ink: var(--mat-sys-on-tertiary-container);
+  }
+}
+
+.notice-text {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  font-size: 14px;
+  line-height: 20px;
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    font-size: 20px;
+  }
+}
+
+// the fix is the strongest thing on the card: its ink becomes the button, filled (the
+// LED's resistor fix) or tonal (Replace fuse) alike
+.notice-action {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--notice-ink),
+      filled-label-text-color: var(--notice-surface),
+      filled-state-layer-color: var(--notice-surface),
+      filled-ripple-color: color-mix(in srgb, var(--notice-surface) 12%, transparent),
+      tonal-container-color: var(--notice-ink),
+      tonal-label-text-color: var(--notice-surface),
+      tonal-state-layer-color: var(--notice-surface),
+      tonal-ripple-color: color-mix(in srgb, var(--notice-surface) 12%, transparent),
+    )
+  );
+
+  align-self: flex-start;
+}
+
+// parameters
+
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+
+  // a choice and its chips share one row
+  &.is-inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+
+    .field-label {
+      margin-right: auto;
+    }
+  }
+}
+
+.field-label {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.value-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  // a lone value (no steppers) still fills the row
+  > .value-button,
+  > .value-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+// the big value: a tonal button set in the mono digits of the readout
+.value-button {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-surface-container-highest),
+      tonal-label-text-color: var(--mat-sys-on-surface),
+      tonal-container-shape: 16px,
+      tonal-container-height: 56px,
+      tonal-label-text-font: var(--circuit-mono-font),
+      tonal-label-text-size: 28px,
+      tonal-label-text-weight: 600,
+      tonal-label-text-tracking: 0,
+    )
+  );
+}
+
+.value-field {
+  @include mat.form-field-overrides(
+    (
+      container-text-font: var(--circuit-mono-font),
+      container-text-size: 20px,
+      container-text-weight: 600,
+      outlined-container-shape: 16px,
+    )
+  );
+}
+
+// −/+: outlined round 48-px buttons
+.stepper {
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 48px,
+      icon-color: var(--mat-sys-on-surface),
+    )
+  );
+
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--mat-sys-outline);
+
+  &:disabled {
+    border-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  }
+}
+
+.nearby-chips {
+  @include mat.chips-overrides(
+    (
+      label-text-font: var(--circuit-mono-font),
+      label-text-size: 13px,
+      label-text-weight: 500,
+    )
+  );
+}
+
+// LED colour: one swatch card per colour, its forward voltage under the dot
+.swatches {
+  @include mat.button-toggle-overrides(
+    (
+      divider-color: transparent,
+      shape: 14px,
+      text-color: var(--mat-sys-on-surface),
+      selected-state-background-color: transparent,
+      selected-state-text-color: var(--mat-sys-on-surface),
+    )
+  );
+
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+}
+
+.swatch {
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--mat-sys-outline-variant);
+
+  &.is-selected {
+    box-shadow: inset 0 0 0 2px var(--mat-sys-primary);
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.swatch-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  line-height: 16px;
+}
+
+.swatch-dot {
+  width: 22px;
+  height: 22px;
+  background: var(--swatch-color);
+  border-radius: 50%;
+
+  &.is-white {
+    box-shadow: inset 0 0 0 1px var(--mat-sys-outline);
+  }
+
+  .is-selected & {
+    box-shadow: 0 0 10px var(--swatch-color);
+  }
+
+  .is-selected &.is-white {
+    box-shadow:
+      inset 0 0 0 1px var(--mat-sys-outline),
+      0 0 10px var(--swatch-color);
+  }
+}
+
+.swatch-voltage {
+  font-family: var(--circuit-mono-font);
+  font-size: 11px;
+}
+
+// switch contact: a big toggle row
+.contact {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  background: var(--mat-sys-surface-container-highest);
+  border-radius: 16px;
+}
+
+.contact-label {
+  display: flex;
+  flex-direction: column;
+  margin-left: 8px;
+}
+
+.contact-state {
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
+}
+
+.contact-hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
+
+// wire
+
+.wire-ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.end-button {
+  @include mat.button-overrides(
+    (
+      outlined-label-text-font: var(--circuit-mono-font),
+      outlined-label-text-weight: 600,
+      outlined-horizontal-padding: 16px,
+    )
+  );
+}
+
+.end-label {
+  font-family: var(--circuit-mono-font);
+  font-weight: 600;
+}
+
+.wire-arrow {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.net-members {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+}
+
+// the count follows its label; Straighten takes the row's end
+.bend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bend-count {
+  margin-right: auto;
+  font-family: var(--circuit-mono-font);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// nothing selected
+
+.empty-lead {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+}
+
+.tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+}
+
+.tip-icon {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--circuit-ink);
+  background: var(--mat-sys-surface-container-highest);
+  border-radius: 10px;
+  font-family: var(--circuit-mono-font);
+  font-size: 15px;
+  font-weight: 600;
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+// footer
+
+.sheet-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.delete-button {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-error),
+      state-layer-color: var(--mat-sys-error),
+      ripple-color: color-mix(in srgb, var(--mat-sys-error) 12%, transparent),
+    )
+  );
+
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-current {
+    animation: none;
+  }
+
+  .hero,
+  .gauge-fill {
+    transition: none;
+  }
+}

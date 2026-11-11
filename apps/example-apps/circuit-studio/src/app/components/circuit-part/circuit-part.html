@@ -1,0 +1,66 @@
+<circuit-part-symbol
+  class="part-symbol"
+  variant="board"
+  [type]="part().type"
+  [params]="params()"
+  [brightness]="result()?.brightness ?? 0"
+  [blown]="isBlown()"
+/>
+
+<!-- square terminals: with `fixed` wires the anchor is the middle of the outer edge, a grid point -->
+@for (terminal of terminals(); track terminal.id) {
+<span
+  class="part-terminal"
+  fConnector
+  [fConnectorId]="terminal.id"
+  [fConnectorSelfConnectable]="false"
+  [style.left.px]="terminal.left"
+  [style.top.px]="terminal.top"
+></span>
+} @if (isSwitch()) {
+<!-- `fDragBlocker`: pressing the lever neither drags the part nor changes the selection -->
+<button
+  class="part-lever"
+  type="button"
+  fDragBlocker
+  [attr.aria-label]="leverLabel()"
+  (click)="toggleSwitch()"
+></button>
+}
+
+<!-- turned back by the part's rotation, so the text stays upright; the host's aria-label reads it -->
+<div
+  class="part-labels"
+  aria-hidden="true"
+  [attr.data-side]="labelSide()"
+  [style.--part-half-width]="halfExtent().width + 'px'"
+  [style.--part-half-height]="halfExtent().height + 'px'"
+>
+  <div class="part-stack">
+    <div class="part-caption">
+      <span class="part-designator">{{ part().designator }}</span>
+      @if (summary()) {
+      <span class="part-summary" [class.is-words]="isWordSummary()">{{ summary() }}</span>
+      }
+    </div>
+
+    @if (hasStatus()) {
+    <div class="part-status">
+      @if (meterReading(); as reading) {
+      <span class="part-meter">{{ reading }}</span>
+      } @if (readings().length) {
+      <span class="part-reading">
+        @for (reading of readings(); track $index) {
+        <span class="part-reading-value">{{ reading }}</span>
+        }
+      </span>
+      } @if (issueChip(); as chip) {
+      <span class="part-issue" [attr.data-severity]="chip.severity">
+        <mat-icon>{{ chip.icon }}</mat-icon>
+        {{ chip.label }}
+      </span>
+      }
+    </div>
+    }
+  </div>
+</div>

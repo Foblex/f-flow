@@ -1,0 +1,275 @@
+// The host is the `fNode`: its box is exactly the part's catalog size (bound inline as
+// min-width/min-height, border-box, no padding), so terminals and wires land on the 20-px grid.
+// The library owns `position` and `transform`; labels hang outside the box and never
+// change its size.
+:host {
+  // the symbol and the terminals follow the part's state; the labels keep reading as ink
+  --part-ink: var(--circuit-ink);
+  --part-label-ink: var(--circuit-ink);
+  --part-label-muted: var(--circuit-ink-muted);
+
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--part-ink);
+  background: transparent;
+  border: 0;
+  cursor: grab;
+
+  // selected: a dashed ring 8px outside the box, turned with it
+  &::before {
+    position: absolute;
+    inset: -8px;
+    border: 2px dashed transparent;
+    border-radius: 10px;
+    content: '';
+    pointer-events: none;
+  }
+
+  &.f-selected::before {
+    border-color: var(--mat-sys-primary);
+  }
+
+  &.f-dragging {
+    cursor: grabbing;
+  }
+
+  // floating or unpowered: nothing to measure
+  &[data-state='idle'] {
+    --part-ink: var(--circuit-ink-muted);
+    --part-label-ink: var(--circuit-ink-muted);
+  }
+
+  &[data-state='error'],
+  &[data-state='blown'] {
+    --part-ink: var(--mat-sys-error);
+  }
+}
+
+.part-symbol {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+// Terminals: hollow while free, filled once wired. While a wire is dragged the library
+// marks the valid targets `f-connector-connectable`. Rings use `box-shadow`, so the
+// square the library measures stays 8 × 8.
+.part-terminal {
+  position: absolute;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  background: var(--circuit-canvas);
+  border: 2px solid currentColor;
+  cursor: crosshair;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+
+  // an easier target than the 8px square; pressing it still starts a wire from this terminal
+  &::before {
+    position: absolute;
+    inset: -7px;
+    content: '';
+  }
+
+  &:hover {
+    box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  &.f-connector-connected {
+    background: currentColor;
+  }
+
+  &.f-connector-connectable {
+    background: var(--mat-sys-primary);
+    border-color: var(--mat-sys-primary);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
+  }
+}
+
+// the dragged wire's own part: its terminals cannot take the wire
+:host-context(.f-connections-dragging) .part-terminal.f-connector-not-connectable {
+  opacity: 0.4;
+}
+
+// The switch lever: a transparent 48 × 40 button over the lever and both contacts.
+.part-lever {
+  position: absolute;
+  top: 0;
+  left: 36px;
+  width: 48px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 120ms ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 0;
+  }
+}
+
+// Labels: a zero-size frame on the box centre, turned back by the part's rotation, so
+// inside it "up" is the screen's up. `--part-half-width` / `--part-half-height` are half
+// the turned box's on-screen size; the labels sit beyond the selection ring.
+.part-labels {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  color: var(--part-label-ink);
+  white-space: nowrap;
+  transform: rotate(calc(-1 * var(--circuit-part-rotate, 0deg)));
+  pointer-events: none;
+}
+
+.part-caption,
+.part-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.part-status {
+  gap: 4px;
+}
+
+// a flat part: the name above, the reading below
+.part-labels[data-side='top'] {
+  .part-stack {
+    display: contents;
+  }
+
+  .part-caption,
+  .part-status {
+    position: absolute;
+    left: 0;
+    align-items: center;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .part-caption {
+    bottom: calc(var(--part-half-height) + 10px);
+  }
+
+  .part-status {
+    top: calc(var(--part-half-height) + 10px);
+  }
+
+  .part-reading-value + .part-reading-value::before {
+    margin: 0 4px;
+    content: '·';
+  }
+}
+
+// an upright part or a ground symbol: everything stacked beside it
+.part-labels[data-side='right'],
+.part-labels[data-side='left'] {
+  .part-stack {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transform: translateY(-50%);
+  }
+
+  .part-reading {
+    flex-direction: column;
+  }
+}
+
+.part-labels[data-side='right'] .part-stack {
+  left: calc(var(--part-half-width) + 12px);
+  align-items: flex-start;
+}
+
+.part-labels[data-side='left'] .part-stack {
+  right: calc(var(--part-half-width) + 12px);
+  align-items: flex-end;
+  text-align: right;
+
+  .part-caption,
+  .part-status {
+    align-items: flex-end;
+  }
+}
+
+.part-designator {
+  font: var(--mat-sys-title-small);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+// the ground symbol only names itself, quietly
+:host([data-type='ground']) .part-designator {
+  color: var(--part-label-muted);
+  font: var(--mat-sys-body-small);
+  line-height: 16px;
+}
+
+.part-summary {
+  color: var(--part-label-muted);
+  font: 500 12px/16px var(--circuit-mono-font);
+
+  &.is-words {
+    font: var(--mat-sys-body-small);
+    line-height: 16px;
+  }
+}
+
+.part-reading {
+  display: flex;
+  color: var(--part-label-muted);
+  font: 600 11px/14px var(--circuit-mono-font);
+}
+
+// a meter's own display: ink on the board colour
+.part-meter {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: 22px;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--circuit-canvas);
+  background: var(--circuit-ink);
+  border-radius: 6px;
+  font: 600 12px/16px var(--circuit-mono-font);
+}
+
+.part-issue {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: 22px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 6px;
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+  border-radius: 8px;
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
+
+  .mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+    font-variation-settings: 'FILL' 1;
+  }
+}

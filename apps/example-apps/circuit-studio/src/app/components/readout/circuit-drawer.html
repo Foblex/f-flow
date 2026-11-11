@@ -1,0 +1,119 @@
+<span class="drawer-handle" aria-hidden="true"></span>
+
+<header class="drawer-header">
+  @if (isRenaming()) {
+  <mat-form-field class="name-field" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Circuit name</mat-label>
+    <input
+      #nameInput
+      matInput
+      type="text"
+      autocomplete="off"
+      [value]="store.name()"
+      (keydown.enter)="commitRename(nameInput, true)"
+      (keydown.escape)="cancelRename($event)"
+      (blur)="commitRename(nameInput, false)"
+    />
+  </mat-form-field>
+  } @else {
+  <h2 class="drawer-title">{{ store.name() }}</h2>
+  <button
+    #renameButton
+    matIconButton
+    type="button"
+    aria-label="Rename the circuit"
+    matTooltip="Rename"
+    (click)="startRename()"
+  >
+    <mat-icon>edit</mat-icon>
+  </button>
+  }
+  <button
+    class="close-button"
+    matIconButton
+    type="button"
+    aria-label="Close the circuit drawer"
+    matTooltip="Close"
+    (click)="closeRequested.emit()"
+  >
+    <mat-icon>expand_more</mat-icon>
+  </button>
+</header>
+
+<div class="drawer-body">
+  <div class="drawer-section">
+    <h3 class="overline">Nets · voltage to ground</h3>
+    @if (nets().length) {
+    <ul class="net-list" role="list">
+      @for (net of nets(); track net.id) {
+      <li class="net-row">
+        <span class="net-id">{{ net.id }}</span>
+        <span class="net-bar" aria-hidden="true">
+          <span class="net-bar-fill" [style.width.%]="net.share * 100"></span>
+        </span>
+        <span class="net-voltage">{{ net.voltage }}</span>
+        <span class="net-label">{{ net.label }}</span>
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="note">{{ netsNote() }}</p>
+    }
+  </div>
+
+  <div class="drawer-section">
+    <h3 class="overline">Sources</h3>
+    @if (sources().length) {
+    <ul class="source-list" role="list">
+      @for (source of sources(); track source.id) {
+      <li class="source">
+        <span class="source-name">{{ source.name }}</span>
+        <span class="visually-hidden">, delivers</span>
+        @if (source.power; as power) {
+        <span class="source-power"
+          >{{ power.value }}<span class="source-unit"> {{ power.unit }}</span></span
+        >
+        } @else {
+        <span class="source-power is-dim">—</span>
+        }
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="note">No sources — add a battery from the rail.</p>
+    }
+
+    <h3 class="overline issues-heading">Issues</h3>
+    @if (issues().length) {
+    <ul class="issue-list" role="list">
+      @for (issue of issues(); track $index) {
+      <li class="issue" [attr.data-severity]="issue.severity">
+        <mat-icon class="issue-icon">{{ issue.icon }}</mat-icon>
+        <span class="issue-message">
+          <span class="visually-hidden"
+            >{{ issue.severity === 'error' ? 'Error:' : 'Warning:' }} </span
+          >{{ issue.message }}
+        </span>
+        @if (issue.show; as show) {
+        <button
+          class="issue-show"
+          matButton
+          type="button"
+          [attr.aria-label]="show.label"
+          (click)="partFocused.emit(show.partId)"
+        >
+          Show
+        </button>
+        }
+      </li>
+      }
+    </ul>
+    } @else { @let note = issuesNote();
+    <p class="note" [attr.data-tone]="note.tone">
+      @if (note.icon) {
+      <mat-icon class="note-icon">{{ note.icon }}</mat-icon>
+      } {{ note.text }}
+    </p>
+    }
+  </div>
+</div>

@@ -1,0 +1,446 @@
+@if (partView(); as view) { @let part = view.part;
+<header class="sheet-header">
+  <circuit-part-symbol
+    class="hero"
+    variant="hero"
+    [class.is-square]="view.isGround"
+    [class.is-hidden]="isRenaming()"
+    [type]="part.type"
+    [params]="view.params"
+    [brightness]="view.result?.brightness ?? 0"
+    [blown]="view.isBlown"
+  />
+
+  @if (isRenaming()) {
+  <mat-form-field class="rename-field" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Designator</mat-label>
+    <input
+      #nameInput
+      matInput
+      type="text"
+      autocomplete="off"
+      spellcheck="false"
+      [formControl]="nameControl"
+      (keydown.enter)="commitRename($event)"
+      (keydown.escape)="cancelRename($event)"
+      (blur)="commitRename()"
+    />
+    @if (nameControl.hasError('taken')) {
+    <mat-error>Another part is {{ nameControl.value.trim() }}</mat-error>
+    } @else if (nameControl.hasError('required')) {
+    <mat-error>Type a name</mat-error>
+    }
+  </mat-form-field>
+  } @else {
+  <div class="sheet-heading">
+    <h2 class="sheet-title" tabindex="-1">{{ part.designator }}</h2>
+    <span class="sheet-subtitle">{{ view.subtitle }}</span>
+  </div>
+  }
+
+  <button
+    matIconButton
+    class="hide-button"
+    type="button"
+    aria-label="Hide part sheet"
+    matTooltip="Hide part sheet"
+    (click)="closeRequested.emit()"
+  >
+    <mat-icon>right_panel_close</mat-icon>
+  </button>
+</header>
+
+<div class="sheet-body">
+  <dl class="lcd">
+    @for (cell of lcd(); track cell.label) {
+    <div class="lcd-cell" [class.is-alert]="cell.isAlert">
+      <dt class="lcd-label">{{ cell.label }}</dt>
+      <dd class="lcd-value">{{ cell.value }}<span class="lcd-unit">{{ cell.unit }}</span></dd>
+    </div>
+    }
+  </dl>
+
+  @if (gauge(); as gauge) {
+  <div
+    class="gauge"
+    role="meter"
+    aria-valuemin="0"
+    [attr.aria-label]="gauge.ariaLabel"
+    [attr.aria-valuenow]="gauge.valueNow"
+    [attr.aria-valuemax]="gauge.valueMax"
+    [attr.aria-valuetext]="gauge.valueText"
+  >
+    <div class="gauge-track" [class.is-over]="gauge.isOver" aria-hidden="true">
+      <span class="gauge-rail"></span>
+      @if (gauge.overFrom !== null) {
+      <span class="gauge-over" [style.left.%]="gauge.overFrom"></span>
+      }
+      <span class="gauge-fill" [style.width.%]="gauge.fillPercent"></span>
+      @for (mark of gauge.marks; track mark.percent) {
+      <span
+        class="gauge-mark"
+        [class.is-major]="mark.isMajor"
+        [class.is-rating]="mark.isRating"
+        [style.left.%]="mark.percent"
+        [style.translate]="'-' + mark.percent + '% 0'"
+      ></span>
+      }
+    </div>
+    <div class="gauge-scale" aria-hidden="true">
+      @for (label of gauge.labels; track label.percent) {
+      <span
+        class="gauge-label"
+        [class.is-rating]="label.isRating"
+        [style.left.%]="label.percent"
+        [style.translate]="'-' + label.percent + '% 0'"
+        >{{ label.text }}</span
+      >
+      }
+    </div>
+  </div>
+  } @if (notice(); as notice) {
+  <div class="notice" [attr.data-tone]="notice.tone">
+    <p class="notice-text">
+      <mat-icon class="filled" aria-hidden="true">{{ notice.icon }}</mat-icon>
+      <span>{{ notice.text }}</span>
+    </p>
+    @if (notice.fix; as fix) {
+    <button matButton="filled" class="notice-action" type="button" (click)="applyFix(fix)">
+      <mat-icon>auto_fix_high</mat-icon>
+      {{ notice.fixLabel }}
+    </button>
+    } @if (notice.canReplaceFuse) {
+    <button matButton="tonal" class="notice-action" type="button" (click)="replaceFuse(part.id)">
+      <mat-icon>autorenew</mat-icon>
+      Replace fuse
+    </button>
+    }
+  </div>
+  } @for (editor of editors(); track editor.field.key) { @switch (editor.kind) { @case ('quantity')
+  { @let field = editor.field;
+  <div class="field">
+    <span class="field-label" aria-hidden="true">{{ field.label }}</span>
+    <div class="value-row">
+      @if (editor.steps; as steps) {
+      <button
+        matIconButton
+        class="stepper"
+        type="button"
+        [disabled]="steps.down === null"
+        [attr.aria-label]="steps.downLabel"
+        (click)="stepValue(field, steps.down)"
+      >
+        <mat-icon>remove</mat-icon>
+      </button>
+      } @if (editingKey() === field.key) {
+      <mat-form-field class="value-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ field.label }}</mat-label>
+        <input
+          #valueInput
+          matInput
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          spellcheck="false"
+          [formControl]="valueControl"
+          (keydown.enter)="commitValue(field, $event)"
+          (keydown.escape)="cancelEditing(field, $event)"
+          (blur)="commitValue(field)"
+        />
+        <span matTextSuffix>{{ field.unit }}</span>
+        @if (valueControl.hasError('quantity')) {
+        <mat-error>Type a number, like 4.7k</mat-error>
+        } @else if (valueControl.hasError('range')) {
+        <mat-error>{{ rangeText(field) }}</mat-error>
+        } @else {
+        <mat-hint>{{ field.hint ?? 'SI prefixes work: 220m, 4.7k, 10µ' }}</mat-hint>
+        }
+      </mat-form-field>
+      } @else {
+      <button
+        matButton="tonal"
+        class="value-button"
+        type="button"
+        [attr.data-field]="field.key"
+        [attr.aria-label]="field.label + ' ' + editor.text + ', type a new value'"
+        (click)="startEditing(field, editor.value)"
+      >
+        {{ editor.text }}
+      </button>
+      } @if (editor.steps; as steps) {
+      <button
+        matIconButton
+        class="stepper"
+        type="button"
+        [disabled]="steps.up === null"
+        [attr.aria-label]="steps.upLabel"
+        (click)="stepValue(field, steps.up)"
+      >
+        <mat-icon>add</mat-icon>
+      </button>
+      }
+    </div>
+    @if (editor.nearby.length) {
+    <mat-chip-listbox
+      class="nearby-chips"
+      aria-label="Nearby E12 values"
+      [value]="editor.value"
+      [compareWith]="isSameValue"
+      (change)="selectChip(field, $event)"
+    >
+      @for (chip of editor.nearby; track chip.value) {
+      <mat-chip-option [value]="chip.value" [aria-label]="chip.ariaLabel">
+        {{ chip.label }}
+      </mat-chip-option>
+      }
+    </mat-chip-listbox>
+    }
+  </div>
+  } @case ('choice') {
+  <div class="field is-inline">
+    <span class="field-label" aria-hidden="true">{{ editor.field.label }}</span>
+    <mat-chip-listbox
+      [attr.aria-label]="editor.field.label"
+      [value]="editor.value"
+      (change)="selectChip(editor.field, $event)"
+    >
+      @for (option of editor.field.options; track option.value) {
+      <mat-chip-option [value]="option.value">{{ option.label }}</mat-chip-option>
+      }
+    </mat-chip-listbox>
+  </div>
+  } @case ('swatches') {
+  <div class="field">
+    <span class="field-label" aria-hidden="true">{{ editor.field.label }}</span>
+    <mat-button-toggle-group
+      class="swatches"
+      hideSingleSelectionIndicator
+      [attr.aria-label]="'LED ' + editor.field.label.toLowerCase()"
+      [value]="editor.value"
+      (change)="setParam(editor.field.key, $event.value)"
+    >
+      @for (swatch of editor.swatches; track swatch.value) {
+      <mat-button-toggle
+        class="swatch"
+        [class.is-selected]="swatch.value === editor.value"
+        [style.--swatch-color]="swatch.color"
+        [value]="swatch.value"
+        [aria-label]="swatch.ariaLabel"
+      >
+        <span class="swatch-body">
+          <span class="swatch-dot" [class.is-white]="swatch.isWhite"></span>
+          <span class="swatch-voltage">{{ swatch.forwardVoltage }}</span>
+        </span>
+      </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+  } @case ('toggle') {
+  <div class="field">
+    <span class="field-label" aria-hidden="true">{{ editor.field.label }}</span>
+    <!-- a name that keeps still, e.g. `S1 contact closed`: on / off says which it is -->
+    <div class="contact">
+      <mat-slide-toggle
+        [checked]="editor.value"
+        [aria-label]="part.designator + ' ' + editor.field.label.toLowerCase() + ' closed'"
+        [aria-describedby]="'contact-hint-' + part.id"
+        (change)="setParam(editor.field.key, $event.checked)"
+      >
+        <span class="contact-label">
+          <span class="contact-state" aria-hidden="true">
+            {{ editor.value ? editor.field.onLabel : editor.field.offLabel }}
+          </span>
+          <span class="contact-hint" [id]="'contact-hint-' + part.id">{{ editor.hint }}</span>
+        </span>
+      </mat-slide-toggle>
+    </div>
+  </div>
+  } } }
+</div>
+
+<footer class="sheet-footer">
+  <button
+    matIconButton
+    type="button"
+    matTooltip="Rotate left"
+    [attr.aria-label]="'Rotate ' + part.designator + ' left'"
+    (click)="rotate(-1)"
+  >
+    <mat-icon>rotate_left</mat-icon>
+  </button>
+  <button
+    matIconButton
+    type="button"
+    matTooltip="Rotate right"
+    [attr.aria-label]="'Rotate ' + part.designator + ' right'"
+    (click)="rotate(1)"
+  >
+    <mat-icon>rotate_right</mat-icon>
+  </button>
+  <button
+    matIconButton
+    type="button"
+    data-action="rename"
+    matTooltip="Rename"
+    [attr.aria-label]="'Rename ' + part.designator"
+    [attr.aria-pressed]="isRenaming()"
+    (mousedown)="keepRenameFocus($event)"
+    (click)="isRenaming() ? commitRename($event) : startRenaming()"
+  >
+    <mat-icon>edit</mat-icon>
+  </button>
+  <button
+    matIconButton
+    class="delete-button"
+    type="button"
+    matTooltip="Delete"
+    [attr.aria-label]="'Delete ' + part.designator"
+    (click)="deleteRequested.emit(part.id)"
+  >
+    <mat-icon>delete</mat-icon>
+  </button>
+</footer>
+} @else if (wireView(); as view) {
+<header class="sheet-header">
+  <svg class="hero wire-hero" viewBox="0 0 120 40" aria-hidden="true" focusable="false">
+    <path class="wire-line" d="M8 20 H112" />
+    @if (view.isLive) {
+    <path class="wire-current" [class.is-short]="view.isShort" d="M8 20 H112" />
+    }
+    <rect class="wire-terminal" x="0" y="16" width="8" height="8" />
+    <rect class="wire-terminal" x="112" y="16" width="8" height="8" />
+  </svg>
+  <div class="sheet-heading">
+    <h2 class="sheet-title" tabindex="-1">Wire</h2>
+    <span class="sheet-subtitle">{{ view.netId ? 'On net ' + view.netId : 'Not on a net' }}</span>
+  </div>
+  <button
+    matIconButton
+    class="hide-button"
+    type="button"
+    aria-label="Hide part sheet"
+    matTooltip="Hide part sheet"
+    (click)="closeRequested.emit()"
+  >
+    <mat-icon>right_panel_close</mat-icon>
+  </button>
+</header>
+
+<div class="sheet-body">
+  <dl class="lcd">
+    @for (cell of view.lcd; track cell.label) {
+    <div class="lcd-cell">
+      <dt class="lcd-label">{{ cell.label }}</dt>
+      <dd class="lcd-value">{{ cell.value }}<span class="lcd-unit">{{ cell.unit }}</span></dd>
+    </div>
+    }
+  </dl>
+
+  <div class="field">
+    <span class="field-label">{{ view.isLive ? 'Current flows' : 'Joins' }}</span>
+    <div class="wire-ends">
+      @for (end of view.ends; track $index) { @if (!$first) {
+      <mat-icon class="wire-arrow" aria-hidden="true"
+        >{{ view.isLive ? 'arrow_forward' : 'horizontal_rule' }}</mat-icon
+      >
+      <span class="visually-hidden">{{ view.isLive ? 'to' : 'and' }}</span>
+      } @if (end.partId; as partId) {
+      <button
+        matButton="outlined"
+        class="end-button"
+        type="button"
+        [attr.aria-label]="'Show ' + end.label"
+        (click)="partFocused.emit(partId)"
+      >
+        {{ end.label }}
+      </button>
+      } @else {
+      <span class="end-label">{{ end.label }}</span>
+      } }
+    </div>
+  </div>
+
+  @if (view.netLabel) {
+  <p class="net-members">On this net: {{ view.netLabel }}</p>
+  }
+
+  <!-- `disabledInteractive`: Straighten keeps the focus once the bends are gone -->
+  <div class="bend-row">
+    <span class="field-label">Bend points</span>
+    <span class="bend-count">{{ view.bendCount || 'None' }}</span>
+    <button
+      matButton
+      type="button"
+      disabledInteractive
+      [disabled]="!view.bendCount"
+      (click)="straightenWire(view)"
+    >
+      Straighten
+    </button>
+  </div>
+
+  @if (view.isShort) {
+  <div class="notice" data-tone="error">
+    <p class="notice-text">
+      <mat-icon class="filled" aria-hidden="true">error</mat-icon>
+      <span>This wire is part of a short circuit.</span>
+    </p>
+  </div>
+  } @else if (view.isPaused) {
+  <div class="notice" data-tone="note">
+    <p class="notice-text">
+      <mat-icon class="filled" aria-hidden="true">pause_circle</mat-icon>
+      <span>The simulation is paused. Turn Live on to read the values.</span>
+    </p>
+  </div>
+  }
+</div>
+
+<footer class="sheet-footer">
+  <button
+    matIconButton
+    class="delete-button"
+    type="button"
+    aria-label="Delete wire"
+    matTooltip="Delete wire"
+    (click)="deleteWire(view.wire.id)"
+  >
+    <mat-icon>delete</mat-icon>
+  </button>
+</footer>
+} @else {
+<header class="sheet-header is-compact">
+  <div class="sheet-heading">
+    <h2 class="sheet-title" tabindex="-1">Part sheet</h2>
+    <span class="sheet-subtitle">{{ selectionSummary() ?? 'Nothing selected' }}</span>
+  </div>
+  <button
+    matIconButton
+    class="hide-button"
+    type="button"
+    aria-label="Hide part sheet"
+    matTooltip="Hide part sheet"
+    (click)="closeRequested.emit()"
+  >
+    <mat-icon>right_panel_close</mat-icon>
+  </button>
+</header>
+
+<div class="sheet-body">
+  <p class="empty-lead">Select a part to read its sheet</p>
+  <ul class="tips">
+    <li class="tip">
+      <span class="tip-icon" aria-hidden="true"><mat-icon>cable</mat-icon></span>
+      <span>Drag from a terminal to another one to wire them.</span>
+    </li>
+    <li class="tip">
+      <kbd class="tip-icon" aria-hidden="true">R</kbd>
+      <span>Press R to turn the selection a quarter turn.</span>
+    </li>
+    <li class="tip">
+      <span class="tip-icon" aria-hidden="true"><mat-icon>toggle_on</mat-icon></span>
+      <span>Click a switch lever to open or close it.</span>
+    </li>
+  </ul>
+</div>
+}

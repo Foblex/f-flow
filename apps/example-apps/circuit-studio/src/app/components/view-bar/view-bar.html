@@ -1,0 +1,60 @@
+<button
+  matIconButton
+  type="button"
+  aria-label="Zoom out"
+  matTooltip="Zoom out"
+  (click)="viewportActionRequested.emit('zoom-out')"
+>
+  <mat-icon>remove</mat-icon>
+</button>
+<span class="zoom-level"><span class="visually-hidden">Zoom </span>{{ zoomPercent() }}%</span>
+<button
+  matIconButton
+  type="button"
+  aria-label="Zoom in"
+  matTooltip="Zoom in"
+  (click)="viewportActionRequested.emit('zoom-in')"
+>
+  <mat-icon>add</mat-icon>
+</button>
+<button
+  matIconButton
+  type="button"
+  aria-label="Fit the circuit to the screen"
+  matTooltip="Fit to screen"
+  (click)="viewportActionRequested.emit('fit')"
+>
+  <mat-icon>fit_screen</mat-icon>
+</button>
+
+<span class="divider" aria-hidden="true"></span>
+
+<button
+  matIconButton
+  type="button"
+  [attr.aria-label]="isBlueprint() ? 'Switch to the paper theme' : 'Switch to the blueprint theme'"
+  [matTooltip]="isBlueprint() ? 'Paper theme' : 'Blueprint theme'"
+  (click)="theme.toggle()"
+>
+  <mat-icon>{{ isBlueprint() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+</button>
+<button
+  matIconButton
+  type="button"
+  aria-label="Reset the circuit"
+  matTooltip="Reset to the LED driver"
+  (click)="resetRequested.emit()"
+>
+  <mat-icon>restart_alt</mat-icon>
+</button>
+<button
+  class="sheet-toggle"
+  matIconButton
+  type="button"
+  aria-label="Part sheet"
+  [attr.aria-pressed]="sheetOpen()"
+  [matTooltip]="sheetOpen() ? 'Hide the part sheet' : 'Show the part sheet'"
+  (click)="sheetToggled.emit()"
+>
+  <mat-icon>{{ sheetOpen() ? 'right_panel_close' : 'right_panel_open' }}</mat-icon>
+</button>

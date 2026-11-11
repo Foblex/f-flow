@@ -1,0 +1,146 @@
+@use '@angular/material' as mat;
+
+// A floating column over the board (the studio sets its position). On a short window the
+// rail scrolls inside rather than running off the screen; a scrollbar would squeeze the
+// 48-px buttons, so it stays hidden (wheel, touch and focus still scroll) and a soft shade
+// on the top or bottom edge says that more parts are hidden there.
+:host {
+  --rail-surface: var(--mat-sys-surface-container-high);
+  --rail-scroll-shade: color-mix(in srgb, var(--mat-sys-on-surface) 30%, transparent);
+
+  display: flex;
+  box-sizing: border-box;
+  width: 64px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  color: var(--mat-sys-on-surface);
+  // Scroll shades: the two radial shades stay on the rail's edges (`scroll`); the two
+  // covers travel with the items (`local`) and hide a shade once that end is reached.
+  background:
+    linear-gradient(var(--rail-surface) 50%, transparent) center top / 100% 32px no-repeat local,
+    linear-gradient(transparent, var(--rail-surface) 50%) center bottom / 100% 32px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--rail-scroll-shade), transparent) center top / 100%
+      16px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--rail-scroll-shade), transparent) center
+      bottom / 100% 16px no-repeat scroll,
+    var(--rail-surface);
+  border-radius: 24px;
+  box-shadow: var(--circuit-float-shadow);
+}
+
+.rail-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-divider {
+  width: 32px;
+  flex: none;
+  margin: 4px 0;
+}
+
+.rail-item {
+  // a 48-px tile with a 26-px glyph; hovering fills it with the secondary container,
+  // so the hover state layer would only darken that fill
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 48px,
+      icon-size: 26px,
+      container-shape: 14px,
+      icon-color: var(--mat-sys-on-surface),
+      state-layer-color: var(--mat-sys-on-secondary-container),
+      ripple-color: color-mix(in srgb, var(--mat-sys-on-secondary-container) 12%, transparent),
+      hover-state-layer-opacity: 0,
+    )
+  );
+
+  flex: none;
+  cursor: grab;
+  transition: background-color 120ms ease;
+
+  &:hover,
+  &:focus-visible {
+    @include mat.icon-button-overrides(
+      (
+        icon-color: var(--mat-sys-on-secondary-container),
+      )
+    );
+
+    background-color: var(--mat-sys-secondary-container);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--mat-sys-secondary);
+    outline-offset: 2px;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  // the copy that follows the pointer: the library appends it to the body (or the
+  // fullscreen element) and sizes it like the item, so it reads as a lifted tile
+  &.f-external-item-preview {
+    @include mat.icon-button-overrides(
+      (
+        icon-color: var(--mat-sys-on-surface),
+      )
+    );
+
+    background-color: var(--mat-sys-surface-container-highest);
+    box-shadow:
+      0 2px 6px light-dark(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.5)),
+      0 10px 24px light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.4));
+  }
+}
+
+// above the button's state layer, which is positioned
+.rail-item-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.rail-symbol {
+  width: 26px;
+  height: 26px;
+}
+
+// A shorter window gets a compact rail first (40-px tiles, tighter dividers): all 13 parts
+// then fit down to a window about 772 px tall, a 1440 × 900 laptop's browser included.
+// Below that the rail scrolls, with the shades above.
+@media (max-height: 900px) {
+  :host {
+    width: 56px;
+  }
+
+  .rail-item {
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: 40px,
+        icon-size: 24px,
+        container-shape: 12px,
+      )
+    );
+  }
+
+  .rail-symbol {
+    width: 24px;
+    height: 24px;
+  }
+
+  .rail-divider {
+    margin: 2px 0;
+  }
+}

@@ -1,0 +1,146 @@
+<h1 class="visually-hidden">Circuit Studio</h1>
+
+<span class="app-mark" aria-hidden="true">
+  <mat-icon>bolt</mat-icon>
+</span>
+
+<button
+  class="name-button"
+  matButton
+  type="button"
+  matTooltip="Start from a template"
+  [matMenuTriggerFor]="templatesMenu"
+>
+  <span class="name-text">{{ store.name() }}</span>
+  <mat-icon class="name-arrow" iconPositionEnd>expand_more</mat-icon>
+</button>
+
+<span class="divider" aria-hidden="true"></span>
+
+<!-- `disabledInteractive`: a button that turns disabled under the keyboard keeps the focus
+     (it reads as aria-disabled), so the handlers check the state themselves -->
+<button
+  matIconButton
+  type="button"
+  aria-label="Undo"
+  matTooltip="Undo"
+  disabledInteractive
+  [disabled]="!store.graph.canUndo()"
+  (click)="undo()"
+>
+  <mat-icon>undo</mat-icon>
+</button>
+<button
+  matIconButton
+  type="button"
+  aria-label="Redo"
+  matTooltip="Redo"
+  disabledInteractive
+  [disabled]="!store.graph.canRedo()"
+  (click)="redo()"
+>
+  <mat-icon>redo</mat-icon>
+</button>
+<button
+  matIconButton
+  type="button"
+  aria-label="Rotate selection 90°"
+  aria-keyshortcuts="R"
+  matTooltip="Rotate 90° (R)"
+  disabledInteractive
+  [disabled]="!hasSelectedParts()"
+  (click)="rotate()"
+>
+  <mat-icon>rotate_right</mat-icon>
+</button>
+
+<mat-menu
+  #templatesMenu="matMenu"
+  class="circuit-templates-menu"
+  aria-label="Circuit templates"
+  aria-describedby="circuit-templates-hint"
+>
+  <div class="templates-gallery">
+    @for (template of store.templates; track template.id) { @let isCurrent = template.id ===
+    store.currentTemplateId();
+    <button
+      class="template-card"
+      mat-menu-item
+      type="button"
+      role="menuitemradio"
+      [class.is-current]="isCurrent"
+      [attr.aria-checked]="isCurrent"
+      (click)="templateRequested.emit(template.id)"
+      (keydown)="moveInGallery($event, $index)"
+    >
+      <span class="template-preview">
+        @switch (template.id) { @case ('led-driver') {
+        <svg class="template-thumb" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
+          <g class="thumb-ink">
+            <path d="M20 34 V14 H52 M66 14 H100 V30 M100 40 V54 H20 V38 M14 34 H26 M17 38 H23" />
+            <rect x="52" y="10" width="14" height="8" />
+            <path d="M94 30 H106 L100 40 Z M94 40 H106" />
+          </g>
+          <circle class="thumb-glow thumb-glow-led" cx="100" cy="36" r="9" />
+        </svg>
+        } @case ('voltage-divider') {
+        <svg class="template-thumb" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
+          <g class="thumb-ink">
+            <path
+              d="M20 34 V12 H60 V18 M60 28 V36 M60 46 V54 H20 V38 M14 34 H26 M17 38 H23 M60 32 H92 V34 M92 46 V54 H60"
+            />
+            <rect x="56" y="18" width="8" height="10" />
+            <rect x="56" y="36" width="8" height="10" />
+            <circle cx="92" cy="40" r="6" />
+          </g>
+        </svg>
+        } @case ('wheatstone') {
+        <svg class="template-thumb" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
+          <g class="thumb-ink">
+            <path
+              d="M20 34 V10 H90 M50 10 V16 M90 10 V16 M50 26 V38 M90 26 V38 M50 48 V56 H20 V38 M90 48 V56 H50 M50 32 H64 M76 32 H90 M14 34 H26 M17 38 H23"
+            />
+            <rect x="46" y="16" width="8" height="10" />
+            <rect x="86" y="16" width="8" height="10" />
+            <rect x="46" y="38" width="8" height="10" />
+            <rect x="86" y="38" width="8" height="10" />
+            <circle cx="70" cy="32" r="6" />
+          </g>
+        </svg>
+        } @case ('lamps-fuse') {
+        <svg class="template-thumb" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
+          <g class="thumb-ink">
+            <path
+              d="M14 34 V12 H106 M14 38 V54 H106 M8 34 H20 M11 38 H17 M40 38 V54 M70 38 V54 M100 38 V54"
+            />
+            <!-- each lamp hangs from the bus through its switch: S1 and S2 closed, S3 open -->
+            <path
+              d="M40 12 V15 L42 22 M40 23 V26 M70 12 V15 L72 22 M70 23 V26 M100 12 V15 L106 20 M100 23 V26"
+            />
+            <path
+              class="thumb-dots"
+              d="M40 15 h0 M40 23 h0 M70 15 h0 M70 23 h0 M100 15 h0 M100 23 h0"
+            />
+            <rect x="22" y="8" width="12" height="8" />
+            <circle cx="40" cy="32" r="6" />
+            <circle cx="70" cy="32" r="6" />
+            <circle cx="100" cy="32" r="6" />
+          </g>
+          <circle class="thumb-glow thumb-glow-lamp" cx="40" cy="32" r="9" />
+          <circle class="thumb-glow thumb-glow-lamp" cx="70" cy="32" r="9" />
+        </svg>
+        } @default {
+        <mat-icon class="template-fallback">{{ template.icon }}</mat-icon>
+        } } @if (isCurrent) {
+        <mat-icon class="template-check">check_circle</mat-icon>
+        }
+      </span>
+      <span class="template-name">{{ template.name }}</span>
+      <span class="template-caption">{{ captions[template.id] ?? template.description }}</span>
+    </button>
+    }
+  </div>
+  <p id="circuit-templates-hint" class="templates-hint">
+    Replaces the current circuit — undo brings it back.
+  </p>
+</mat-menu>

@@ -1,0 +1,264 @@
+@use '@angular/material' as mat;
+
+// A floating pill over the board; the studio positions it.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 56px;
+  padding: 0 8px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 28px;
+  box-shadow: var(--circuit-float-shadow);
+
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.app-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  border-radius: 20px;
+
+  // MatIcon sizes its box only; the glyph follows the font size
+  .mat-icon {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+// the circuit name reads as a title; the arrow says it opens the gallery
+.name-button {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-on-surface),
+      text-label-text-size: 16px,
+      text-label-text-weight: 500,
+      text-label-text-tracking: 0,
+      text-state-layer-color: var(--mat-sys-on-surface),
+      text-ripple-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent),
+      text-with-icon-horizontal-padding: 12px,
+      text-icon-spacing: 4px,
+      text-icon-offset: -4px,
+    )
+  );
+
+  min-width: 0;
+
+  // A long name gives way when the pill runs out of room: the button may shrink, and so
+  // may its label (a flex item that would otherwise keep the whole name's width), so the
+  // name ends in an ellipsis instead of spilling out. The label is Material's own element.
+  ::ng-deep .mdc-button__label {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  // the open gallery keeps the trigger in its pressed tone
+  &[aria-expanded='true'] {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+  }
+
+  .name-arrow {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 20px;
+    transition: transform 150ms ease;
+  }
+
+  &[aria-expanded='true'] .name-arrow {
+    transform: rotate(180deg);
+  }
+}
+
+// a block: it fills the label as the label shrinks, and its 240 px cap is also what the
+// label (and so the pill) asks for when there is room
+.name-text {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--mat-sys-outline-variant);
+}
+
+// keyboard focus gets a ring on top of Material's focus tint
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+// Templates gallery. The menu panel itself is outside this view: its width, shape and
+// surface come from the `.circuit-templates-menu` rule in the global styles.
+.templates-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 12px;
+}
+
+$card-surface: var(--mat-sys-surface-container-low);
+$card-state: var(--mat-sys-on-surface);
+
+// a card: preview, name and caption stacked; the current template has a primary outline
+.template-card {
+  @include mat.menu-overrides(
+    (
+      item-leading-spacing: 8px,
+      item-trailing-spacing: 8px,
+      item-with-icon-leading-spacing: 8px,
+      item-with-icon-trailing-spacing: 8px,
+      // opaque, so the card keeps its surface under the state layer
+      item-hover-state-layer-color: color-mix(in srgb, $card-state 8%, $card-surface),
+      item-focus-state-layer-color: color-mix(in srgb, $card-state 10%, $card-surface),
+    )
+  );
+
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: $card-surface;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+
+  // one pixel more border, one pixel less padding: the card keeps its size
+  &.is-current {
+    padding: 7px;
+    border: 2px solid var(--mat-sys-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.template-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background-color: var(--circuit-canvas);
+  background-image:
+    linear-gradient(var(--circuit-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--circuit-grid-minor) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border-radius: 10px;
+}
+
+.template-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.thumb-ink {
+  fill: none;
+  stroke: var(--circuit-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+// switch contacts: zero-length strokes with round caps
+.thumb-dots {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.thumb-glow {
+  opacity: 0.35;
+}
+
+.thumb-glow-led {
+  fill: var(--circuit-led-red);
+}
+
+.thumb-glow-lamp {
+  fill: var(--circuit-lamp);
+}
+
+// beats the menu's own `.mat-mdc-menu-item .mat-icon` margin, size and color
+.template-card .template-fallback {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  color: var(--circuit-ink-muted);
+  font-size: 32px;
+}
+
+.template-card .template-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  color: var(--mat-sys-primary);
+  font-size: 20px;
+  font-variation-settings: 'FILL' 1;
+}
+
+.template-name,
+.template-caption {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-name {
+  color: var(--mat-sys-on-surface);
+  font: 600 13px / 18px var(--mat-sys-body-medium-font);
+  letter-spacing: 0;
+}
+
+.template-caption {
+  color: var(--mat-sys-on-surface-variant);
+  font: 400 11px / 16px var(--mat-sys-body-small-font);
+  letter-spacing: 0;
+}
+
+.templates-hint {
+  margin: 0;
+  padding: 8px 16px 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}

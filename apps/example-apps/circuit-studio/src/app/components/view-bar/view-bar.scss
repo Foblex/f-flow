@@ -1,0 +1,68 @@
+@use '@angular/material' as mat;
+
+// A floating pill over the board; the studio positions it.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 56px;
+  padding: 0 8px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 28px;
+  box-shadow: var(--circuit-float-shadow);
+
+  @media (forced-colors: active) {
+    outline: 1px solid CanvasText;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.zoom-level {
+  flex: none;
+  min-width: 48px;
+  color: var(--mat-sys-on-surface-variant);
+  font: 600 13px / 20px var(--circuit-mono-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--mat-sys-outline-variant);
+}
+
+// pressed while the sheet is open: the M3 selected tone
+.sheet-toggle[aria-pressed='true'] {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-secondary-container),
+      state-layer-color: var(--mat-sys-on-secondary-container),
+      ripple-color: color-mix(in srgb, var(--mat-sys-on-secondary-container) 12%, transparent),
+    )
+  );
+
+  background: var(--mat-sys-secondary-container);
+}
+
+// keyboard focus gets a ring on top of Material's focus tint
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}

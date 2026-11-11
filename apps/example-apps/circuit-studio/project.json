@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "circuit-studio",
+  "projectType": "application",
+  "root": "apps/example-apps/circuit-studio",
+  "sourceRoot": "apps/example-apps/circuit-studio/src",
+  "tags": ["scope:examples", "type:app", "kind:standalone-example"],
+  "targets": {
+    "build": {
+      "executor": "@angular-devkit/build-angular:application",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/apps/example-apps/circuit-studio",
+        "index": "apps/example-apps/circuit-studio/src/index.html",
+        "browser": "apps/example-apps/circuit-studio/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/example-apps/circuit-studio/tsconfig.app.json",
+        "assets": [],
+        "styles": ["apps/example-apps/circuit-studio/src/styles.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["tools/sass-aliases"]
+        },
+        "scripts": []
+      },
+      "configurations": {
+        "production": {},
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular-devkit/build-angular:dev-server",
+      "options": {
+        "port": 4308
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "circuit-studio:build:production"
+        },
+        "development": {
+          "buildTarget": "circuit-studio:build:development"
+        }
+      },
+      "defaultConfiguration": "development"
+    },
+    "extract-i18n": {
+      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "options": {
+        "buildTarget": "circuit-studio:build"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint \"apps/example-apps/circuit-studio/src/**/*.ts\" \"apps/example-apps/circuit-studio/src/**/*.html\""
+      }
+    }
+  }
+}

@@ -1,0 +1,205 @@
+@use '@angular/material' as mat;
+
+// The board fills the window; every panel floats over it as its own surface. The panels
+// paint themselves — this sheet only places them.
+:host {
+  // the gap between the window edge, the panels and each other
+  --studio-gap: 16px;
+  // where the rail and the part sheet start: below the two top bars
+  --studio-board-top: 88px;
+  // the readout bar's height plus a gap, kept clear under the rail and the sheet
+  --studio-board-bottom: 96px;
+  --studio-sheet-width: 360px;
+
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--circuit-canvas);
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+}
+
+f-flow {
+  width: 100%;
+  height: 100%;
+}
+
+.top-bars,
+.parts-rail,
+.readout-dock {
+  position: absolute;
+  z-index: 1;
+}
+
+// One row for the two bars: the view bar keeps its size and the title bar takes what is
+// left, so a long circuit name ends in an ellipsis instead of running under the view bar.
+// The row itself is only a layout box: the board stays reachable between the bars.
+.top-bars {
+  top: var(--studio-gap);
+  right: var(--studio-gap);
+  left: var(--studio-gap);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--studio-gap);
+  pointer-events: none;
+}
+
+.title-bar,
+.view-bar {
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.title-bar {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.view-bar {
+  flex: none;
+}
+
+.parts-rail {
+  top: var(--studio-board-top);
+  left: var(--studio-gap);
+  max-height: calc(100% - var(--studio-board-top) - var(--studio-board-bottom));
+}
+
+.part-sheet {
+  position: absolute;
+  z-index: 2;
+  top: var(--studio-board-top);
+  right: var(--studio-gap);
+  bottom: var(--studio-board-bottom);
+  width: var(--studio-sheet-width);
+  max-width: calc(100% - var(--studio-gap) * 2);
+}
+
+// centred in the space left of the sheet while it is open
+.readout-dock {
+  top: var(--studio-board-top);
+  right: var(--studio-gap);
+  bottom: var(--studio-gap);
+  left: var(--studio-gap);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--studio-gap);
+  // the dock is only a layout box: the board stays reachable around its panels
+  pointer-events: none;
+}
+
+:host(.sheet-open) .readout-dock {
+  right: calc(var(--studio-sheet-width) + var(--studio-gap) * 2);
+}
+
+.readout,
+.drawer {
+  flex: none;
+  pointer-events: auto;
+}
+
+// The drawer stays in the space left of the sheet: it is tall enough to meet it.
+.drawer {
+  max-width: 100%;
+}
+
+// The readout is centred in that space while it fits. When the sheet leaves too little
+// room, the auto margins drop to zero: the bar starts at the dock's left edge and runs on
+// under the sheet's column, which ends above the readout's row, instead of scrolling
+// its own drawer button out of sight.
+.readout {
+  max-width: calc(100vw - var(--studio-gap) * 2);
+  margin-inline: auto;
+}
+
+// Wire labels: the library owns the host's transform, so the looks sit on inner spans.
+// The voltage reads as plain text on the board; its canvas backing hides the grid lines.
+.net-voltage,
+.current-chip {
+  display: block;
+  font-family: var(--circuit-mono-font);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.net-voltage {
+  padding: 0 2px;
+  color: var(--mat-sys-primary);
+  line-height: 14px;
+  background: var(--circuit-canvas);
+  border-radius: 4px;
+}
+
+.current-chip {
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 7px;
+  color: var(--circuit-on-current-container);
+  line-height: 20px;
+  background: var(--circuit-current-container);
+  border-radius: 10px;
+}
+
+// the snack bar after a template switch is rendered from this component's template;
+// Material puts it in a plain block, so the row keeps label and actions on one line
+.snack-bar-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.snack-bar-actions {
+  gap: 4px;
+}
+
+.snack-bar-dismiss {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-inverse-on-surface),
+      state-layer-color: var(--mat-sys-inverse-on-surface),
+      ripple-color: color-mix(in srgb, var(--mat-sys-inverse-on-surface) 12%, transparent),
+    )
+  );
+}
+
+// The sheet floats over the board instead of taking its right side, and the readout spans
+// the width. The dock rises above the sheet: the drawer, opened from the readout, must
+// keep its Close and Show buttons in reach (the dock passes the pointer through elsewhere).
+@media (max-width: 900px) {
+  .readout-dock {
+    z-index: 3;
+  }
+
+  :host(.sheet-open) .readout-dock {
+    right: var(--studio-gap);
+  }
+}
+
+// the two top bars no longer fit side by side: the view bar drops below the title bar
+@media (max-width: 760px) {
+  :host {
+    --studio-board-top: 152px;
+  }
+
+  .top-bars {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .title-bar {
+    align-self: flex-start;
+  }
+
+  .view-bar {
+    align-self: flex-end;
+  }
+}
