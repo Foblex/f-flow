@@ -20,6 +20,8 @@ interface IFlowRegistration {
   raf2: number | null;
   unsubs: (() => void)[];
   runId: number;
+  // layout passes that started and have not finished yet (auto or explicit relayout)
+  activeRuns: number;
   isApplying: boolean;
 }
 
@@ -57,6 +59,7 @@ export class FLayoutController {
       raf2: null,
       unsubs: [],
       runId: 0,
+      activeRuns: 0,
       isApplying: false,
     };
 
@@ -82,6 +85,8 @@ export class FLayoutController {
     registration.unsubs.forEach((unsub) => unsub());
     this._clearScheduledWork(registration);
     this._flows.delete(flowId);
+    // nothing is owed to a flow that left the controller
+    registration.store.setPendingLayout(false);
   }
 
   public handleModeChanged(mode: EFLayoutMode): void {
@@ -164,12 +169,20 @@ export class FLayoutController {
       registration.timeoutId = null;
       this._runAfterNextPaint(registration, () => void this._relayoutFlowIfReady(flowId));
     }, FLOW_LAYOUT_DEBOUNCE_MS);
+    this._syncPendingLayout(flowId, registration);
   }
 
   private async _relayoutFlowIfReady(flowId: string): Promise<void> {
     const registration = this._flows.get(flowId);
 
-    if (!registration || !this._engine || this._engine.getMode() !== EFLayoutMode.AUTO) {
+    if (!registration) {
+      return;
+    }
+
+    if (!this._engine || this._engine.getMode() !== EFLayoutMode.AUTO) {
+      // the scheduled pass is dropped (engine gone or mode switched): nothing is owed anymore
+      this._syncPendingLayout(flowId, registration);
+
       return;
     }
 
@@ -190,38 +203,67 @@ export class FLayoutController {
       return;
     }
 
-    const graph = normalizeFlowLayoutData(registration.flow.getState({ measuredSize: true }));
-    const runId = ++registration.runId;
-    const result = await this._engine.calculate(graph.nodes, graph.connections, {
-      flowId,
-      mode: this._engine.getMode(),
-    });
-    const nextRegistration = this._flows.get(flowId);
-
-    if (!nextRegistration || nextRegistration.runId !== runId) {
-      return;
-    }
-
-    const changedNodes = this._applyPositions(nextRegistration.store, result.nodes);
-
-    if (!changedNodes.length) {
-      return;
-    }
-
-    nextRegistration.isApplying = true;
+    // The pass is owed to the flow from here until it has been applied (or
+    // found nothing to move, or failed): the render lifecycle waits for it.
+    registration.activeRuns++;
+    this._syncPendingLayout(flowId, registration);
 
     try {
-      nextRegistration.flow.redraw();
-      this._emitWriteback(flowId, result.nodes, graph.nodeIds, graph.groupIds);
-    } finally {
-      queueMicrotask(() => {
-        const current = this._flows.get(flowId);
-
-        if (current) {
-          current.isApplying = false;
-        }
+      const graph = normalizeFlowLayoutData(registration.flow.getState({ measuredSize: true }));
+      const runId = ++registration.runId;
+      const result = await this._engine.calculate(graph.nodes, graph.connections, {
+        flowId,
+        mode: this._engine.getMode(),
       });
+      const nextRegistration = this._flows.get(flowId);
+
+      if (!nextRegistration || nextRegistration.runId !== runId) {
+        return;
+      }
+
+      const changedNodes = this._applyPositions(nextRegistration.store, result.nodes);
+
+      if (!changedNodes.length) {
+        return;
+      }
+
+      nextRegistration.isApplying = true;
+
+      try {
+        nextRegistration.flow.redraw();
+        this._emitWriteback(flowId, result.nodes, graph.nodeIds, graph.groupIds);
+      } finally {
+        queueMicrotask(() => {
+          const current = this._flows.get(flowId);
+
+          if (current) {
+            current.isApplying = false;
+          }
+        });
+      }
+    } finally {
+      registration.activeRuns--;
+      this._syncPendingLayout(flowId, registration);
     }
+  }
+
+  /**
+   * Mirrors "this flow is owed a layout pass" into its store: a pass is
+   * scheduled (timer or frames) or running. The flag is read from the live
+   * registration — a run that began before the flow was re-registered must not
+   * clear what the new registration has just raised.
+   */
+  private _syncPendingLayout(flowId: string, registration: IFlowRegistration): void {
+    const live = this._flows.get(flowId);
+    const owner = live?.store === registration.store ? live : undefined;
+
+    registration.store.setPendingLayout(
+      !!owner &&
+        (owner.timeoutId !== null ||
+          owner.raf1 !== null ||
+          owner.raf2 !== null ||
+          owner.activeRuns > 0),
+    );
   }
 
   private _emitWriteback(

@@ -50,6 +50,9 @@ export class FComponentsStore {
   public readonly progressiveRenderChanges$ = new FChannel();
   private _pendingProgressiveRenderCount = 0;
 
+  public readonly pendingLayoutChanges$ = new FChannel();
+  private _hasPendingLayout = false;
+
   private _flowHostClientRect: DOMRect | null = null;
 
   public get connectionsRevision(): number {
@@ -99,6 +102,17 @@ export class FComponentsStore {
 
   public get hasPendingProgressiveRender(): boolean {
     return this._pendingProgressiveRenderCount > 0;
+  }
+
+  /**
+   * True while the layout plugin owes this flow a pass it has scheduled or is
+   * running (AUTO mode, or an explicit `relayout()`). Until that pass is
+   * applied the nodes pass does not latch the one-shot render lifecycle: a fit
+   * called from `(fFullRendered)` would measure the pre-layout graph and the
+   * layout would move the nodes afterwards (issue #344).
+   */
+  public get hasPendingLayout(): boolean {
+    return this._hasPendingLayout;
   }
 
   public get isViewportAnimating(): boolean {
@@ -249,6 +263,16 @@ export class FComponentsStore {
 
     this._pendingProgressiveRenderCount--;
     this.progressiveRenderChanges$.notify();
+  }
+
+  /** Owned by the layout controller; notifies only on a real change. */
+  public setPendingLayout(isPending: boolean): void {
+    if (this._hasPendingLayout === isPending) {
+      return;
+    }
+
+    this._hasPendingLayout = isPending;
+    this.pendingLayoutChanges$.notify();
   }
 
   public transformChanged(): void {
