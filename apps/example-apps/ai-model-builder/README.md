@@ -11,7 +11,7 @@ Standalone Angular reference app for designing neural networks with Foblex Flow.
 - Select a layer to edit its hyperparameters in the inspector; with nothing selected the inspector shows a `model.summary()`-style table, the parameter count and all issues.
 - Insert a whole block (conv, residual, transformer encoder) from the palette, or select layers (⌘/Ctrl+click or Shift+drag) and group them into a custom block with ⌘/Ctrl+G. Drag a block to move its layers, drop a layer onto a block to add it, ungroup it, or delete it together with its layers.
 - Start from a template or arrange the model with Dagre; both are one undo step. After a template switch a snack bar offers Undo; Reset asks first, because it clears the history.
-- Undo and redo cover every graph edit. The selection and the viewport stay out of the history; the viewport is persisted.
+- Undo and redo cover every graph edit and selection change. The viewport stays out of the history but is persisted.
 
 ## Architecture
 
