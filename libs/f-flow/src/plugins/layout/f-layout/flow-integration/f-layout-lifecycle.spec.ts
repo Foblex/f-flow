@@ -13,6 +13,7 @@ import {
   provideFLayout,
 } from '@foblex/flow';
 import { FComponentsStore } from '../../../../f-storage';
+import { F_LAYOUT_HOLD_FAILSAFE_MS } from './f-layout-hold-failsafe';
 
 // The one-shot render lifecycle must not latch while the layout plugin still
 // owes the flow a pass: `(fFullRendered)="fitToScreen()"` would fit the
@@ -37,6 +38,7 @@ async function settle(fixture: { detectChanges(): void }, ms = 120): Promise<voi
 class SpecLayoutEngine extends FLayoutEngine {
   public delayMs = 150;
   public shouldFail = false;
+  public shouldHang = false;
   public calls = 0;
 
   constructor() {
@@ -58,6 +60,9 @@ class SpecLayoutEngine extends FLayoutEngine {
 
   public override async calculate(nodes: IFLayoutNode[]): Promise<IFLayoutResult> {
     this.calls++;
+    if (this.shouldHang) {
+      return new Promise<IFLayoutResult>(() => undefined);
+    }
     // far longer than the two frames the lifecycle needs on its own
     await wait(this.delayMs);
     if (this.shouldFail) {
@@ -112,10 +117,18 @@ class LayoutHostComponent {
   }
 }
 
-async function createHost(mode: EFLayoutMode): Promise<ComponentFixture<LayoutHostComponent>> {
+async function createHost(
+  mode: EFLayoutMode,
+  holdFailsafeMs = 5000,
+): Promise<ComponentFixture<LayoutHostComponent>> {
   await TestBed.configureTestingModule({ imports: [LayoutHostComponent] })
     .overrideComponent(LayoutHostComponent, {
-      set: { providers: [provideFLayout(SpecLayoutEngine, { mode })] },
+      set: {
+        providers: [
+          provideFLayout(SpecLayoutEngine, { mode }),
+          { provide: F_LAYOUT_HOLD_FAILSAFE_MS, useValue: holdFailsafeMs },
+        ],
+      },
     })
     .compileComponents();
 
@@ -221,5 +234,46 @@ describe('render lifecycle and the layout plugin (issue #344)', () => {
 
     expect(host.fullRenderedCount).toBe(1);
     expect(storeOf(fixture).hasPendingLayout).toBe(false);
+  });
+
+  it('stops waiting for a layout pass that never finishes', async () => {
+    const fixture = await createHost(EFLayoutMode.MANUAL, 200);
+    const host = fixture.componentInstance;
+    host.engine.shouldHang = true;
+
+    // never settles: the engine neither resolves nor rejects
+    void host.engine.relayout();
+    expect(storeOf(fixture).hasPendingLayout).toBe(true);
+
+    await wait(100);
+    fixture.detectChanges();
+    // still inside the failsafe window: the lifecycle keeps waiting
+    expect(storeOf(fixture).hasPendingLayout).toBe(true);
+    expect(host.fullRenderedCount).toBe(0);
+
+    await settle(fixture, 100);
+
+    expect(storeOf(fixture).hasPendingLayout).toBe(false);
+    expect(host.fullRenderedCount).toBe(1);
+    expect(host.transformsAtFullRendered).toEqual(NOT_LAID_OUT);
+  });
+
+  it('gives the next pass a fresh window after the failsafe has expired', async () => {
+    const fixture = await createHost(EFLayoutMode.MANUAL, 100);
+    const host = fixture.componentInstance;
+    const store = storeOf(fixture);
+
+    // the first pass outlives the window: 150ms of work against a 100ms failsafe
+    const slow = host.engine.relayout();
+    await wait(130);
+    expect(store.hasPendingLayout).toBe(false);
+    await slow;
+
+    // everything owed has settled, so a new pass is held again
+    host.engine.delayMs = 20;
+    const next = host.engine.relayout();
+    expect(store.hasPendingLayout).toBe(true);
+    await next;
+    expect(store.hasPendingLayout).toBe(false);
   });
 });
