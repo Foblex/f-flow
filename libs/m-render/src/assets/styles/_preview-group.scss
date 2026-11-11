@@ -7,6 +7,10 @@
     gap: 24px;
     pointer-events: all;
     overflow: hidden;
+
+    @media (min-width: 959px) {
+      gap: 16px;
+    }
   }
 }
 
