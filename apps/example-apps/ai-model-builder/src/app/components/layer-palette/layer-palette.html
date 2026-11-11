@@ -1,0 +1,48 @@
+<header class="palette-header">
+  <strong>Layers</strong>
+  <label class="search">
+    <mat-icon>search</mat-icon>
+    <input
+      type="search"
+      placeholder="Search layers"
+      aria-label="Search layers"
+      [value]="store.paletteQuery()"
+      (input)="search($event)"
+    />
+  </label>
+</header>
+
+<div class="palette-groups">
+  @for (group of store.paletteGroups(); track group.category) {
+  <section class="palette-group" [attr.data-category]="categories[group.category].token">
+    <h3>{{ group.label }}</h3>
+    @for (layer of group.layers; track layer.type) {
+    <button
+      class="palette-item"
+      type="button"
+      fExternalItem
+      [fData]="paletteData(layer.type)"
+      [attr.data-category]="categories[layer.category].token"
+      [attr.aria-label]="'Add ' + layer.name"
+      (click)="layerRequested.emit(layer.type)"
+    >
+      <!-- the drag leaves an inline display on the item itself, so the layout lives one level down -->
+      <span class="item-body">
+        <span class="item-icon"><mat-icon>{{ layer.icon }}</mat-icon></span>
+        <span class="item-text">
+          <strong>{{ layer.name }}</strong>
+          <span>{{ layer.description }}</span>
+        </span>
+      </span>
+    </button>
+    }
+  </section>
+  } @empty {
+  <p class="empty">No layer matches “{{ store.paletteQuery() }}”.</p>
+  }
+</div>
+
+<footer class="palette-hint">
+  <mat-icon>drag_pan</mat-icon>
+  <span>Drag onto the canvas or click to add</span>
+</footer>

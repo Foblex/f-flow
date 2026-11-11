@@ -1,0 +1,70 @@
+<model-toolbar
+  (viewportActionRequested)="executeViewportAction($event)"
+  (resetRequested)="reset()"
+/>
+
+<main class="workspace">
+  <layer-palette class="palette" (layerRequested)="addLayerAtCenter($event)" />
+
+  <f-flow fDraggable aria-label="Neural network editor" (fFullRendered)="flowRendered()">
+    <f-background>
+      <f-circle-pattern />
+    </f-background>
+
+    <f-canvas
+      fZoom
+      [fZoomMinimum]="0.2"
+      [fZoomMaximum]="2"
+      [scale]="graph.transform().scale"
+      [position]="graph.transform().position"
+    >
+      <f-connection-for-create fBehavior="fixed" fType="bezier">
+        <f-connection-marker-arrow />
+      </f-connection-for-create>
+
+      <f-snap-connection [fSnapThreshold]="60" fBehavior="fixed" fType="bezier">
+        <f-connection-marker-arrow />
+      </f-snap-connection>
+
+      @for (connection of graph.connections(); track connection.id) {
+      <f-connection
+        fBehavior="fixed"
+        fType="bezier"
+        [class.connection-blocked]="!connectionShape(connection.id)"
+        [fConnectionId]="connection.id"
+        [fSourceId]="connection.sourceId"
+        [fTargetId]="connection.targetId"
+      >
+        <f-connection-marker-arrow />
+        <span
+          class="tensor-chip"
+          fConnectionContent
+          [position]="0.5"
+          [class.empty]="!connectionShape(connection.id)"
+        >
+          {{ formatShape(connectionShape(connection.id)) }}
+        </span>
+      </f-connection>
+      } @for (node of graph.nodes(); track node.id) {
+      <layer-node
+        fNode
+        fDragHandle
+        [fNodeId]="node.id"
+        [fNodeTransform]="node.position"
+        [attr.aria-label]="layerAriaLabel(node)"
+        [node]="node"
+        [analysis]="store.analysis().layers.get(node.id) ?? null"
+      />
+      }
+    </f-canvas>
+
+    <f-minimap [fMinSize]="2400" />
+  </f-flow>
+
+  <layer-inspector
+    class="inspector"
+    (layerFocused)="focusLayer($event)"
+    (closeRequested)="clearSelection()"
+    (deleteRequested)="deleteLayer($event)"
+  />
+</main>

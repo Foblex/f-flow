@@ -1,0 +1,183 @@
+@if (selection(); as selection) {
+  @let layer = selection.layer;
+  @let definition =
+    selection.definition;
+  @let analysis = store.selectedAnalysis();
+  <header class="inspector-header" [attr.data-category]="selection.categoryToken">
+    <span class="type-icon"><mat-icon>{{ definition.icon }}</mat-icon></span>
+    <div class="inspector-title">
+      <span>{{ definition.name }}</span>
+      <strong>{{ layer.label }}</strong>
+    </div>
+    <button
+      class="icon-button"
+      type="button"
+      aria-label="Close inspector"
+      (click)="closeRequested.emit()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <div class="inspector-content">
+    <p class="description">{{ definition.description }}</p>
+
+    <label class="field">
+      <span>Name</span>
+      <input type="text" [value]="layer.label" (change)="renameLayer($event)" />
+    </label>
+
+    @for (field of definition.fields; track field.key) {
+      <div class="field">
+        <label [for]="fieldId(field)">{{ field.label }}</label>
+        @switch (field.kind) {
+          @case ('number') {
+            <input
+              type="number"
+              [id]="fieldId(field)"
+              [min]="field.min"
+              [max]="field.max ?? null"
+              [step]="field.step ?? 1"
+              [value]="paramValue(field)"
+              (change)="updateParam(field, $event)"
+            />
+          }
+          @case ('select') {
+            <select [id]="fieldId(field)" [value]="paramValue(field)" (change)="updateParam(field, $event)">
+              @for (option of field.options; track option) {
+                <option [value]="option" [selected]="option === paramValue(field)">{{ option }}</option>
+              }
+            </select>
+          }
+          @case ('shape') {
+            <input
+              type="text"
+              spellcheck="false"
+              [id]="fieldId(field)"
+              [value]="paramValue(field)"
+              (change)="updateParam(field, $event)"
+            />
+          }
+        }
+        @if (field.hint) {
+          <small>{{ field.hint }}</small>
+        }
+      </div>
+    }
+
+    <section class="tensor-flow" [attr.data-status]="analysis?.status">
+      <div>
+        <span>Input</span>
+        <code>{{ inputShapes(analysis?.inputShapes) }}</code>
+      </div>
+      <mat-icon>arrow_forward</mat-icon>
+      <div>
+        <span>Output</span>
+        <code>{{ formatShape(analysis?.outputShape) }}</code>
+      </div>
+    </section>
+
+    <div class="stat-row">
+      <span>Parameters</span>
+      <strong>{{ formatCount(analysis?.params ?? 0) }}</strong>
+    </div>
+
+    @if (analysis?.message; as message) {
+      <p class="notice" [attr.data-status]="analysis?.status">
+        <mat-icon>{{ analysis?.status === 'error' ? 'error' : 'hourglass_empty' }}</mat-icon>
+        <span>{{ message }}</span>
+      </p>
+    }
+  </div>
+
+  <footer class="inspector-footer">
+    <button class="danger-button" type="button" (click)="deleteRequested.emit(layer.id)">
+      <mat-icon>delete</mat-icon>
+      Delete layer
+    </button>
+  </footer>
+} @else {
+  @let analysis = store.analysis();
+  <header class="inspector-header summary-header">
+    <span class="type-icon"><mat-icon>neurology</mat-icon></span>
+    <div class="inspector-title">
+      <span>Model summary</span>
+      <strong>{{ store.name() }}</strong>
+    </div>
+  </header>
+
+  <div class="inspector-content">
+    <label class="field">
+      <span>Model name</span>
+      <input type="text" [value]="store.name()" (change)="renameModel($event)" />
+    </label>
+
+    <div class="stats">
+      <div>
+        <span>Layers</span>
+        <strong>{{ analysis.order.length }}</strong>
+      </div>
+      <div>
+        <span>Parameters</span>
+        <strong>{{ formatCount(analysis.totalParams) }}</strong>
+      </div>
+      <div>
+        <span>Weights</span>
+        <strong>{{ memory() }}</strong>
+      </div>
+      <div [attr.data-valid]="analysis.isValid">
+        <span>Status</span>
+        <strong
+        >{{
+            analysis.isValid ? 'Ready' : analysis.issues.length + (analysis.issues.length === 1 ? 'issue' : ' issues')
+          }}</strong
+        >
+      </div>
+    </div>
+
+    @if (analysis.issues.length) {
+      <section class="issues">
+        <h3>Issues</h3>
+        @for (issue of analysis.issues; track $index) {
+          <button
+            class="issue"
+            type="button"
+            [disabled]="!issue.nodeId"
+            (click)="issue.nodeId && layerFocused.emit(issue.nodeId)"
+          >
+            <mat-icon>error</mat-icon>
+            <span>{{ issue.message }}</span>
+          </button>
+        }
+      </section>
+    }
+
+    <section class="summary-table">
+      <h3>Layers</h3>
+      <div class="table-head">
+        <span>Layer</span>
+        <span>Output</span>
+        <span>Params</span>
+      </div>
+      @for (row of store.summaryRows(); track row.id) {
+        <button
+          class="table-row"
+          type="button"
+          [attr.data-status]="row.status"
+          (click)="layerFocused.emit(row.id)"
+        >
+      <span class="row-name">
+        <strong>{{ row.label }}</strong>
+        <small>{{ row.typeName }}</small>
+      </span>
+          <code>{{ row.outputShape }}</code>
+          <span class="row-params">{{ formatCount(row.params) }}</span>
+        </button>
+      } @empty {
+        <p class="empty">Drag a layer from the palette to start.</p>
+      }
+    </section>
+
+    <p class="hint">Select a layer to edit its hyperparameters.</p>
+  </div>
+}

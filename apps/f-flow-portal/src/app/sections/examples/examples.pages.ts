@@ -955,6 +955,22 @@ export const EXAMPLES_PAGES: IPageDefinition[] = [
     },
   },
   {
+    slug: 'ai-model-builder',
+    text: 'AI Model Builder',
+    group: 'Reference Apps',
+    date: new Date('2026-11-11 12:00:00'),
+    seo: {
+      title: 'Angular Neural Network Builder Example with Foblex Flow and NgRx Signal Store',
+      description:
+        'Design a neural network visually: drag layers from a palette, infer tensor shapes live on every connection, validate the model and count its parameters, with the Foblex Flow state plugin, NgRx Signal Store, undo/redo and persistence.',
+      image: './previews/examples/ai-model-builder.light.png',
+      imageDark: './previews/examples/ai-model-builder.dark.png',
+      imageWidth: 1440,
+      imageHeight: 900,
+      imageType: 'image/png',
+    },
+  },
+  {
     slug: 'uml-diagram-example',
     text: 'UML Diagram',
     group: 'Reference Apps',
@@ -1188,6 +1204,10 @@ export const EXAMPLES_COMPONENTS = [
   defineLazyComponent(
     'marketing-automation',
     () => import('../../features/reference-app-previews/marketing-automation-preview'),
+  ),
+  defineLazyComponent(
+    'ai-model-builder',
+    () => import('../../features/reference-app-previews/ai-model-builder-preview'),
   ),
   defineLazyComponent(
     'uml-diagram-example',

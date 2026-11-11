@@ -17,6 +17,7 @@ const EMBEDDED_REFERENCE_APPS = [
   'schema-designer',
   'call-center',
   'marketing-automation',
+  'ai-model-builder',
   'tournament-bracket',
   'uml-diagram-example',
 ];
@@ -421,6 +422,16 @@ function getEmbeddedAppDistPath(appName) {
         'apps',
         'example-apps',
         'marketing-automation',
+        'browser',
+        'index.html',
+      );
+    case 'ai-model-builder':
+      return join(
+        ROOT,
+        'dist',
+        'apps',
+        'example-apps',
+        'ai-model-builder',
         'browser',
         'index.html',
       );

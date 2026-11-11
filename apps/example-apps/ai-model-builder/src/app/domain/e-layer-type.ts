@@ -1,0 +1,17 @@
+export enum ELayerType {
+  INPUT = 'input',
+  EMBEDDING = 'embedding',
+  DENSE = 'dense',
+  CONV2D = 'conv2d',
+  MAX_POOL2D = 'max-pool2d',
+  GLOBAL_AVG_POOL2D = 'global-avg-pool2d',
+  FLATTEN = 'flatten',
+  ACTIVATION = 'activation',
+  DROPOUT = 'dropout',
+  BATCH_NORM = 'batch-norm',
+  LAYER_NORM = 'layer-norm',
+  MULTI_HEAD_ATTENTION = 'multi-head-attention',
+  ADD = 'add',
+  CONCATENATE = 'concatenate',
+  OUTPUT = 'output',
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "ai-model-builder",
+  "projectType": "application",
+  "root": "apps/example-apps/ai-model-builder",
+  "sourceRoot": "apps/example-apps/ai-model-builder/src",
+  "tags": ["scope:examples", "type:app", "kind:standalone-example"],
+  "targets": {
+    "build": {
+      "executor": "@angular-devkit/build-angular:application",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/apps/example-apps/ai-model-builder",
+        "index": "apps/example-apps/ai-model-builder/src/index.html",
+        "browser": "apps/example-apps/ai-model-builder/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/example-apps/ai-model-builder/tsconfig.app.json",
+        "assets": [],
+        "styles": ["apps/example-apps/ai-model-builder/src/styles.scss"],
+        "stylePreprocessorOptions": {
+          "includePaths": ["tools/sass-aliases"]
+        },
+        "scripts": []
+      },
+      "configurations": {
+        "production": {},
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@angular-devkit/build-angular:dev-server",
+      "options": {
+        "port": 4307
+      },
+      "configurations": {
+        "production": {
+          "buildTarget": "ai-model-builder:build:production"
+        },
+        "development": {
+          "buildTarget": "ai-model-builder:build:development"
+        }
+      },
+      "defaultConfiguration": "development"
+    },
+    "extract-i18n": {
+      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "options": {
+        "buildTarget": "ai-model-builder:build"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint \"apps/example-apps/ai-model-builder/src/**/*.ts\" \"apps/example-apps/ai-model-builder/src/**/*.html\""
+      }
+    }
+  }
+}

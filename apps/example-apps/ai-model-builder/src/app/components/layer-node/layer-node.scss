@@ -1,0 +1,201 @@
+// `--layer-color` comes from the global `[data-category]` rules
+:host {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  width: 224px;
+  gap: 8px;
+  padding: 12px 14px 12px;
+  color: var(--model-text);
+  background: var(--model-surface);
+  border: 1px solid var(--model-border);
+  border-radius: 12px;
+  box-shadow: var(--model-shadow-sm);
+  cursor: grab;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+
+  &::before {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: -1px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--layer-color);
+    content: '';
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--layer-color) 45%, var(--model-border));
+    box-shadow: var(--model-shadow-md);
+  }
+
+  &[data-status='error'] {
+    border-color: color-mix(in srgb, var(--model-danger) 65%, var(--model-border));
+  }
+
+  &[data-status='blocked'] {
+    .layer-header,
+    .layer-summary,
+    .layer-footer {
+      opacity: 0.62;
+    }
+  }
+}
+
+.layer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.layer-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  color: var(--layer-color);
+  background: color-mix(in srgb, var(--layer-color) 13%, transparent);
+  border-radius: 9px;
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.layer-title {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+
+  span {
+    color: var(--layer-color);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  strong {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 19px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.status-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--model-danger);
+  font-size: 18px;
+}
+
+.layer-summary {
+  margin: 0;
+  overflow: hidden;
+  color: var(--model-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shape-chip {
+  padding: 2px 8px;
+  color: var(--model-text);
+  background: var(--model-surface-raised);
+  border: 1px solid var(--model-border);
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+
+  &.empty {
+    color: var(--model-text-subtle);
+  }
+}
+
+.param-count {
+  color: var(--model-text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.layer-message {
+  color: var(--model-danger);
+  font-weight: 500;
+
+  :host([data-status='blocked']) & {
+    color: var(--model-text-subtle);
+    font-style: italic;
+  }
+}
+
+.port {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  background: var(--model-surface);
+  border: 2px solid var(--layer-color);
+  border-radius: 50%;
+  cursor: crosshair;
+  transition:
+    transform 120ms ease,
+    background 120ms ease;
+
+  &:hover,
+  &.f-connector-connectable {
+    transform: scale(1.25);
+  }
+}
+
+.input-port {
+  top: -7px;
+  translate: -50% 0;
+
+  &.f-connector-connected {
+    background: var(--layer-color);
+  }
+}
+
+.output-port {
+  bottom: -7px;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--layer-color);
+}
+
+.port-label {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--model-text-subtle);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}

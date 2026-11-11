@@ -1,0 +1,98 @@
+<div class="brand">
+<!--  <span class="brand-mark"><mat-icon>neurology</mat-icon></span>-->
+  <div class="brand-text">
+    <span>AI Model Builder</span>
+    <strong>{{ store.name() }}</strong>
+  </div>
+</div>
+
+<div class="model-status" [attr.data-valid]="store.analysis().isValid" role="status">
+  <span class="status-dot"></span>
+  @if (store.analysis().isValid) {
+  <span>Ready to train</span>
+  } @else {
+  <span>{{ issueCount() }} {{ issueCount() === 1 ? 'issue' : 'issues' }}</span>
+  }
+  <span class="status-divider"></span>
+  <span class="status-params">{{ params() }} params</span>
+</div>
+
+<nav class="actions" aria-label="Model controls">
+  <div class="tool-group">
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Undo"
+      matTooltip="Undo"
+      [disabled]="!store.graph.canUndo()"
+      (click)="store.graph.undo()"
+    >
+      <mat-icon>undo</mat-icon>
+    </button>
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Redo"
+      matTooltip="Redo"
+      [disabled]="!store.graph.canRedo()"
+      (click)="store.graph.redo()"
+    >
+      <mat-icon>redo</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="tool-group">
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Zoom out"
+      matTooltip="Zoom out"
+      (click)="viewportActionRequested.emit('zoom-out')"
+    >
+      <mat-icon>zoom_out</mat-icon>
+    </button>
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Zoom in"
+      matTooltip="Zoom in"
+      (click)="viewportActionRequested.emit('zoom-in')"
+    >
+      <mat-icon>zoom_in</mat-icon>
+    </button>
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Fit model to screen"
+      matTooltip="Fit to screen"
+      (click)="viewportActionRequested.emit('fit')"
+    >
+      <mat-icon>fit_screen</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="tool-group">
+    <button
+      class="tool-button"
+      type="button"
+      [attr.aria-label]="theme.current() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+      [matTooltip]="theme.current() === 'dark' ? 'Light theme' : 'Dark theme'"
+      (click)="theme.toggle()"
+    >
+      <mat-icon>{{ theme.current() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+    <button
+      class="tool-button"
+      type="button"
+      aria-label="Reset to the example model"
+      matTooltip="Reset to the example model"
+      (click)="resetRequested.emit()"
+    >
+      <mat-icon>restart_alt</mat-icon>
+    </button>
+  </div>
+</nav>

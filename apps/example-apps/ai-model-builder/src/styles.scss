@@ -1,0 +1,205 @@
+@use '@foblex/flow/styles' as flow-theme;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0,0');
+
+@include flow-theme.theme-tokens();
+
+f-flow {
+  @include flow-theme.connection($scoped: false);
+  @include flow-theme.connection-markers($scoped: false);
+}
+
+:root {
+  color-scheme: light;
+  --model-accent: #4f46e5;
+  --model-accent-soft: #e7e6fd;
+  --model-canvas: #f3f4f8;
+  --model-surface: #ffffff;
+  --model-surface-raised: #f6f7fa;
+  --model-border: #dfe2ea;
+  --model-border-strong: #b9bfcc;
+  --model-text: #161b2e;
+  --model-text-muted: #5e6679;
+  --model-text-subtle: #8d94a5;
+  --model-success: #0f8a5f;
+  --model-danger: #d0383c;
+  --model-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06), 0 1px 1px rgba(17, 24, 39, 0.04);
+  --model-shadow-md: 0 8px 22px rgba(17, 24, 39, 0.1);
+  --model-shadow-lg: 0 18px 46px rgba(17, 24, 39, 0.14);
+
+  --model-category-io: #0284c7;
+  --model-category-core: #4f46e5;
+  --model-category-convolution: #9333ea;
+  --model-category-normalization: #059669;
+  --model-category-attention: #db2777;
+  --model-category-merge: #ea580c;
+}
+
+:root[data-model-theme-dark] {
+  color-scheme: dark;
+  --model-accent: #8b8af8;
+  --model-accent-soft: #29285a;
+  --model-canvas: #12141c;
+  --model-surface: #1c1f2b;
+  --model-surface-raised: #242836;
+  --model-border: #323748;
+  --model-border-strong: #4b5267;
+  --model-text: #eef0f6;
+  --model-text-muted: #a6adbf;
+  --model-text-subtle: #747c90;
+  --model-success: #4fd1a1;
+  --model-danger: #ff7b7f;
+  --model-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --model-shadow-md: 0 10px 26px rgba(0, 0, 0, 0.38);
+  --model-shadow-lg: 0 22px 56px rgba(0, 0, 0, 0.5);
+
+  --model-category-io: #38bdf8;
+  --model-category-core: #8b8af8;
+  --model-category-convolution: #c084fc;
+  --model-category-normalization: #34d399;
+  --model-category-attention: #f472b6;
+  --model-category-merge: #fb923c;
+}
+
+// one color per layer family, shared by node cards, the palette and the inspector
+[data-category='io'] {
+  --layer-color: var(--model-category-io);
+}
+[data-category='core'] {
+  --layer-color: var(--model-category-core);
+}
+[data-category='convolution'] {
+  --layer-color: var(--model-category-convolution);
+}
+[data-category='normalization'] {
+  --layer-color: var(--model-category-normalization);
+}
+[data-category='attention'] {
+  --layer-color: var(--model-category-attention);
+}
+[data-category='merge'] {
+  --layer-color: var(--model-category-merge);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--model-text);
+  background: var(--model-canvas);
+  font-family: 'Inter', Arial, sans-serif;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.mat-icon {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.f-flow {
+  --ff-connection-color: var(--model-border-strong);
+  --ff-connection-hit-width: 16px;
+  --ff-connection-width: 1.8px;
+  --ff-marker-color: var(--model-border-strong);
+  background: var(--model-canvas);
+}
+
+.f-background circle {
+  fill: color-mix(in srgb, var(--model-text-subtle) 38%, transparent);
+}
+
+.f-connection.f-selected .f-connection-path {
+  stroke: var(--model-accent);
+}
+
+.f-connection.connection-blocked .f-connection-path {
+  stroke-dasharray: 5 6;
+}
+
+.f-node.f-selected {
+  outline: 2px solid var(--model-accent);
+  outline-offset: 3px;
+}
+
+.f-node.f-dragging {
+  cursor: grabbing;
+}
+
+// connection content is themed through the library tokens; the class adds the typography
+.f-flow {
+  --ff-connection-content-color: var(--model-text-muted);
+  --ff-connection-content-background-color: var(--model-surface);
+  --ff-connection-content-border-color: var(--model-border);
+  --ff-connection-content-border-color-selected: var(--model-accent);
+  --ff-connection-content-font-size: 10.5px;
+  --ff-connection-content-padding-x: 7px;
+  --ff-connection-content-padding-y: 2px;
+}
+
+.f-connection .tensor-chip {
+  box-shadow: var(--model-shadow-sm);
+  font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+
+  &.empty {
+    --ff-connection-content-color: var(--model-text-subtle);
+    border-style: dashed;
+  }
+}
+
+.f-minimap {
+  right: 14px;
+  bottom: 14px;
+  width: 168px;
+  height: 108px;
+  background: var(--model-surface);
+  border: 1px solid var(--model-border);
+  border-radius: 10px;
+  box-shadow: var(--model-shadow-md);
+  overflow: hidden;
+
+  .f-minimap-node {
+    fill: color-mix(in srgb, var(--model-text-subtle) 45%, transparent);
+  }
+
+  .f-minimap-node.f-selected {
+    fill: var(--model-accent);
+  }
+
+  .f-minimap-view {
+    fill: color-mix(in srgb, var(--model-accent) 10%, transparent);
+    stroke: var(--model-accent);
+  }
+
+  @media (max-width: 1100px) {
+    display: none;
+  }
+}
