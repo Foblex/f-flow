@@ -16,6 +16,7 @@ const EMBEDDED_REFERENCE_APPS = {
   'call-center': '../../apps/example-apps/call-center/browser',
   'marketing-automation': '../../apps/example-apps/marketing-automation/browser',
   'ai-model-builder': '../../apps/example-apps/ai-model-builder/browser',
+  'circuit-studio': '../../apps/example-apps/circuit-studio/browser',
   'uml-diagram-example': '../../apps/example-apps/uml-diagram/browser',
   'tournament-bracket': '../../apps/example-apps/tournament-bracket/browser',
 } as const;

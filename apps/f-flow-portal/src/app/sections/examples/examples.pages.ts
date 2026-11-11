@@ -893,6 +893,23 @@ export const EXAMPLES_PAGES: IPageDefinition[] = [
 
   // -------- Reference Apps --------
   {
+    slug: 'circuit-studio',
+    text: 'Circuit Studio',
+    group: 'Reference Apps',
+    date: new Date('2026-11-11 12:00:00'),
+    badge: { text: 'New', type: 'success' },
+    seo: {
+      title: 'Angular Electric Circuit Editor Example with Live DC Simulation and Foblex Flow',
+      description:
+        'Draw an electric schematic on a grid: drag parts from a rail, wire their terminals with bendable right-angle wires, and watch a live DC simulation solve every net voltage and wire current, with the Foblex Flow state plugin, NgRx Signal Store, undo/redo and persistence.',
+      image: './previews/examples/circuit-studio.light.png',
+      imageDark: './previews/examples/circuit-studio.dark.png',
+      imageWidth: 1440,
+      imageHeight: 900,
+      imageType: 'image/png',
+    },
+  },
+  {
     slug: 'ai-low-code-platform',
     text: 'AI Low-Code Platform',
     group: 'Reference Apps',
@@ -959,6 +976,7 @@ export const EXAMPLES_PAGES: IPageDefinition[] = [
     text: 'AI Model Builder',
     group: 'Reference Apps',
     date: new Date('2026-11-11 12:00:00'),
+    badge: { text: 'New', type: 'success' },
     seo: {
       title: 'Angular Neural Network Builder Example with Foblex Flow and NgRx Signal Store',
       description:
@@ -1208,6 +1226,10 @@ export const EXAMPLES_COMPONENTS = [
   defineLazyComponent(
     'ai-model-builder',
     () => import('../../features/reference-app-previews/ai-model-builder-preview'),
+  ),
+  defineLazyComponent(
+    'circuit-studio',
+    () => import('../../features/reference-app-previews/circuit-studio-preview'),
   ),
   defineLazyComponent(
     'uml-diagram-example',
