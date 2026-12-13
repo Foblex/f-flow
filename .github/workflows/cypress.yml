@@ -3,6 +3,10 @@ name: Cypress E2E Tests
 on:
   push:
 
+# the job only reads the repository: its token must not be able to push commits or tags
+permissions:
+  contents: read
+
 jobs:
   cypress-run:
     runs-on: ubuntu-latest
