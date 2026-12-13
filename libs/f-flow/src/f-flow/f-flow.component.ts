@@ -126,7 +126,7 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
   public override fId = input<string>(this._flowConfig?.id ?? `f-flow-${uniqueId++}`, {
     alias: 'fFlowId',
   });
-  public override fCache = input(true, { transform: booleanAttribute });
+  public override fCache = input(false, { transform: booleanAttribute });
 
   /**
    * Enables the initial-view behavior without `provideFFlow(withInitialView())`: the flow
