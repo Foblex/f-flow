@@ -3,6 +3,10 @@ name: Tests CI
 on:
   push:
 
+# the job only reads the repository: its token must not be able to push commits or tags
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
