@@ -16,6 +16,13 @@ interface IChangelogItem {
  */
 const CHANGELOG: IChangelogItem[] = [
   {
+    version: 'v19.5.0',
+    date: 'December 2026',
+    description:
+      'One transform model per node and one event per geometry operation, less work per frame on large graphs, load events that wait for auto layout, and two new reference apps: AI Model Builder and Circuit Studio.',
+    href: 'https://flow.foblex.com/blog/foblex-flow-v19-5-0-node-transforms-less-work-per-frame-and-two-new-reference-apps',
+  },
+  {
     version: 'v19.4.0',
     date: 'October 2026',
     description:
@@ -28,13 +35,6 @@ const CHANGELOG: IChangelogItem[] = [
     description:
       'Strict CSP support without unsafe-inline, smoother connection routing through waypoints, drops that attach to the intended connector, snap target events, and new dev diagnostics.',
     href: 'https://flow.foblex.com/blog/foblex-flow-v19-3-0-strict-csp-support-waypoint-routing-and-new-diagnostics',
-  },
-  {
-    version: 'v19.1.0',
-    date: 'July 2026',
-    description:
-      'Managed Flow State with batched undo and redo, faster rendering for large flows, and interaction support inside Angular Elements and open Shadow DOM.',
-    href: 'https://flow.foblex.com/blog/foblex-flow-v19-1-0-managed-state-faster-large-flows-and-shadow-dom-support',
   },
 ];
 
