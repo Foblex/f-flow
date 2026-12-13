@@ -1,0 +1,29 @@
+@for (group of store.partsByCategory(); track group.category; let first = $first) { @if (!first) {
+<mat-divider class="rail-divider" />
+}
+<!-- the rail shows no category names: screen readers get them from the groups -->
+<div class="rail-group" role="group" [attr.aria-label]="group.label">
+  @for (part of group.parts; track part.type) {
+  <!-- a press starts a drag that moves the item away, so the tooltip is closed up front -->
+  <button
+    #itemTooltip="matTooltip"
+    class="rail-item"
+    type="button"
+    matIconButton
+    fExternalItem
+    [fData]="dropData(part.type)"
+    [attr.aria-label]="'Add ' + part.name"
+    [matTooltip]="tooltipFor(part)"
+    matTooltipPosition="right"
+    matTooltipTouchGestures="off"
+    (pointerdown)="itemTooltip.hide(0)"
+    (click)="partRequested.emit(part.type)"
+  >
+    <!-- the drag leaves an inline display on the item itself, so the layout lives one level down -->
+    <span class="rail-item-body">
+      <circuit-part-symbol class="rail-symbol" variant="icon" [type]="part.type" />
+    </span>
+  </button>
+  }
+</div>
+}

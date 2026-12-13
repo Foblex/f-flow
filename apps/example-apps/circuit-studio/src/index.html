@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-circuit-theme-dark>
+  <head>
+    <meta charset="utf-8" />
+    <title>Circuit Studio</title>
+    <base href="./" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Electric circuit editor with live DC simulation, powered by Foblex Flow."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      Blueprint, the default theme, from the first paint: the attribute above turns it on,
+      and this copy of the rule in styles.scss holds until the stylesheet has loaded (the
+      production build inlines only part of it, and leaves this rule out).
+    -->
+    <style>
+      html[data-circuit-theme-dark] {
+        color-scheme: dark;
+      }
+    </style>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

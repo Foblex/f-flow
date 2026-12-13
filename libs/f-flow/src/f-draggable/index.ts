@@ -36,6 +36,8 @@ export * from './f-draggable.directive';
 
 export * from './f-draggable-base';
 
+export * from './f-transforms-changed-event';
+
 export * from './f-draggable-data-context';
 
 export * from './f-selection-change-event';

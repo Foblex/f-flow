@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { DragNodeFinalizeRequest } from './drag-node-finalize-request';
-import { IPoint, Point } from '../../../_libs/f-2d';
+import { IPoint, Point, PointExtensions } from '../../../_libs/f-2d';
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { FComponentsStore } from '../../../f-storage';
 import { FDraggableDataContext } from '../../f-draggable-data-context';
@@ -39,8 +39,10 @@ export class DragNodeFinalize implements IExecution<DragNodeFinalizeRequest, voi
   }
 
   private _buildDragDelta(pointerPosition: IPoint): Point {
+    const hostRect = this._dragSession.getHostClientRect(this._store.flowHost);
+
     return Point.fromPoint(pointerPosition)
-      .elementTransform(this._store.flowHost)
+      .sub(PointExtensions.initialize(hostRect.left, hostRect.top))
       .div(this._dragSession.onPointerDownScale)
       .sub(this._dragSession.onPointerDownPosition);
   }
@@ -92,6 +94,30 @@ export class DragNodeFinalize implements IExecution<DragNodeFinalizeRequest, voi
     handler.onPointerUp?.();
 
     this._store.fDraggable?.fMoveNodes.emit(this._buildMoveNodesEvent(handler));
+    this._store.fDraggable?.notifyTransformsChanged('drag', this._movedNodes(handler));
+  }
+
+  private _movedNodes(handler: DragNodeHandler): FNodeBase[] {
+    const dragEvent = handler.getEvent();
+    const ids: string[] = (dragEvent.data ?? dragEvent.fData)?.fNodeIds ?? [];
+
+    const moved = ids
+      .map((id) => this._store.nodes.get(id))
+      .filter((node): node is FNodeBase => !!node);
+
+    // soft parents the drag auto-expanded changed geometry too; fold them into
+    // the same operation instead of leaving them unreported
+    const expanded = new Set<FNodeBase>();
+    for (const item of handler.items) {
+      for (const parent of item.expandedParents) {
+        expanded.add(parent);
+      }
+    }
+    for (const node of moved) {
+      expanded.delete(node);
+    }
+
+    return [...moved, ...expanded];
   }
 
   private _buildMoveNodesEvent(handler: DragNodeHandler): FMoveNodesEvent {

@@ -1,15 +1,17 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { IPoint, IRect } from '../../_libs/f-2d';
+import { IPoint, IRect, RectExtensions } from '../../_libs/f-2d';
+import { FMoveNodesEvent } from '../../f-draggable';
 import { generateGuid } from '../../_libs/f-utils';
 import type {
   FCreateConnectionEvent,
   FCreateNodeEvent,
   FDeleteSelectedEvent,
   FDropToGroupEvent,
-  FMoveNodesEvent,
   FReassignConnectionEvent,
   FSelectionChangeEvent,
+  FTransformsChangedEvent,
 } from '../../f-draggable';
+import { sizeOfTransform } from '../../f-node';
 import { F_FLOW_STATE_CONFIG } from './i-f-flow-state';
 import {
   IFStateConnection,
@@ -468,6 +470,114 @@ export class FFlowState<
   /** A node drag finished. Default: apply all positions as one step. */
   public applyMoveNodes(event: FMoveNodesEvent): void {
     this.moveNodes(event.nodes);
+  }
+
+  /**
+   * The transactional geometry event (`fTransformsChanged`): one operation,
+   * the final snapshot of every affected node or group. The default keeps the
+   * legacy recording semantics: operations that used to arrive as `fMoveNodes`
+   * ('drag', 'keyboard', 'reflow') commit one history step through
+   * {@link applyMoveNodes}; size-carrying geometry ('resize', 'fit', and
+   * 'rotate') folds into the current step through {@link applyResize} / an
+   * amend, exactly how `fNodeSizeChange` rode along with the action that
+   * produced it.
+   *
+   * 'layout' is not recorded, as before: layout positions are derived and
+   * re-applied on every pass, so committing them would add a history step per
+   * pass and wipe the redo stack whenever a layout re-runs after an undo.
+   */
+  public applyTransforms(event: FTransformsChangedEvent): void {
+    if (event.reason === 'layout') {
+      return;
+    }
+
+    if (event.reason === 'drag' || event.reason === 'keyboard' || event.reason === 'reflow') {
+      this.applyMoveNodes(
+        new FMoveNodesEvent(
+          event.nodes.map(({ id, transform }) => ({
+            id,
+            position: { x: transform.x, y: transform.y },
+          })),
+        ),
+      );
+
+      // A step operation can also resize: a drag that auto-expands a parent
+      // group carries the group's new box. Fold real size changes into the
+      // step just committed — only those, so an applyMoveNodes override that
+      // filters positions is not bypassed for the moved nodes.
+      for (const { id, transform } of event.nodes) {
+        const size = sizeOfTransform(transform);
+        if (size && this._isRecordedSizeDifferent(id, size)) {
+          this.applyResize(
+            id,
+            RectExtensions.initialize(transform.x, transform.y, size.width, size.height),
+          );
+        }
+      }
+
+      return;
+    }
+
+    for (const { id, transform } of event.nodes) {
+      const size = sizeOfTransform(transform);
+      if (size) {
+        // override-compatible: explicit sizes keep flowing through applyResize
+        this.applyResize(
+          id,
+          RectExtensions.initialize(transform.x, transform.y, size.width, size.height),
+        );
+      } else {
+        this._amendPosition(id, { x: transform.x, y: transform.y });
+      }
+      this._amendRotate(id, transform.rotate ?? 0);
+    }
+  }
+
+  private _isRecordedSizeDifferent(id: string, size: { width: number; height: number }): boolean {
+    const shape = this.currentShape();
+    const record = shape.nodes[id] ?? shape.groups[id];
+
+    return (
+      !!record && (record.size?.width !== size.width || record.size?.height !== size.height)
+    );
+  }
+
+  private _amendPosition(id: string, position: IPoint): void {
+    this._amendRecord(id, (record) =>
+      record.position.x === position.x && record.position.y === position.y
+        ? null
+        : { position: { ...position } },
+    );
+  }
+
+  private _amendRotate(id: string, rotate: number): void {
+    this._amendRecord(id, (record) => ((record.rotate ?? 0) === rotate ? null : { rotate }));
+  }
+
+  /** Applies a value-deduped patch to a node or group record without its own history step. */
+  private _amendRecord(
+    id: string,
+    buildPatch: (record: { position: IPoint; rotate?: number }) => object | null,
+  ): void {
+    const shape = this.currentShape();
+
+    if (shape.nodes[id]) {
+      const patch = buildPatch(shape.nodes[id]);
+      if (patch) {
+        this.amendCurrent({
+          ...shape,
+          nodes: { ...shape.nodes, [id]: { ...shape.nodes[id], ...patch } },
+        });
+      }
+    } else if (shape.groups[id]) {
+      const patch = buildPatch(shape.groups[id]);
+      if (patch) {
+        this.amendCurrent({
+          ...shape,
+          groups: { ...shape.groups, [id]: { ...shape.groups[id], ...patch } },
+        });
+      }
+    }
   }
 
   /** The user requested removal of the selection. Default: remove with cascade. */

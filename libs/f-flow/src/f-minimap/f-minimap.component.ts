@@ -100,8 +100,13 @@ export class FMinimapComponent extends FMinimapBase implements AfterViewInit, On
       return;
     }
 
-    this._flow().redraw();
-    this._minimapView().redraw();
+    // All layout reads run before any DOM write: writing the svg viewBox first
+    // made the view-rect measurement a guaranteed forced reflow every frame.
+    const viewport = this._flow().calculateViewport();
+    const viewRect = this._minimapView().calculateRect();
+
+    this._flow().applyViewport(viewport);
+    this._minimapView().applyRect(viewRect);
     this._canvas().redraw();
   }
 

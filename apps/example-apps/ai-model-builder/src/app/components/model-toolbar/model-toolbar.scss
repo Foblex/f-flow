@@ -1,0 +1,213 @@
+@use '@angular/material' as mat;
+
+// M3 top app bar: the title takes what is left and shrinks first; on narrow screens the groups wrap.
+:host {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 8px 12px 8px 20px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
+
+.brand {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 120px;
+}
+
+.brand-label {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
+}
+
+.brand-title {
+  margin: 0;
+  overflow: hidden;
+  font: 400 20px / 28px var(--mat-sys-title-large-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  // the design's 16px before the status chip; kept here so a wrapped chip lines up with the title
+  margin-right: 8px;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: var(--mat-sys-outline-variant);
+}
+
+// the open menu keeps the trigger in its pressed tone
+.templates-button[aria-expanded='true'] {
+  @include mat.button-overrides(
+    (
+      tonal-container-color:
+        color-mix(in srgb, var(--mat-sys-on-secondary-container) 10%, var(--mat-sys-secondary-container)),
+    )
+  );
+}
+
+// M3 assist chip look, tinted by the model state
+.model-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 16px 0 8px;
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+  border-radius: 8px;
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+  white-space: nowrap;
+
+  &[data-valid='true'] {
+    color: var(--model-on-success-container);
+    background: var(--model-success-container);
+
+    .status-icon {
+      color: var(--model-success);
+    }
+  }
+}
+
+.status-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--mat-sys-error);
+  font-size: 18px;
+  font-variation-settings: 'FILL' 1;
+}
+
+.status-params {
+  font-family: var(--model-mono-font);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrange-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+
+  @include mat.progress-bar-overrides(
+    (
+      track-color: var(--mat-sys-secondary-container),
+    )
+  );
+}
+
+// templates menu: a two-line item with a check on the template the model still matches
+.template-item {
+  min-height: 56px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+
+  @include mat.menu-overrides(
+    (
+      item-with-icon-trailing-spacing: 16px,
+    )
+  );
+
+  // the menu sizes the icon box only; the glyph follows the font size
+  .mat-icon {
+    font-size: 24px;
+  }
+}
+
+.template-content {
+  display: flex;
+  align-items: center;
+}
+
+.template-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.template-name {
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+  letter-spacing: var(--mat-sys-body-large-tracking);
+}
+
+.template-description {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
+
+// beats the menu's own `.mat-mdc-menu-item .mat-icon` margin and color
+.template-item .template-check {
+  margin: 0 0 0 12px;
+  color: var(--mat-sys-primary);
+}
+
+.template-menu-hint {
+  margin: 0;
+  padding: 8px 16px 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
+
+// phones: one compact row — icon-only Templates and Arrange, the actions scroll sideways,
+// the status keeps its state and drops the parameter count
+@media (max-width: 760px) {
+  :host {
+    flex-wrap: nowrap;
+    padding: 8px;
+  }
+
+  .divider,
+  .button-label,
+  .templates-arrow,
+  .status-extra {
+    display: none;
+  }
+
+  .actions {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-right: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tool-group {
+    gap: 0;
+  }
+
+  .model-status {
+    flex: none;
+    margin-right: 0;
+    padding: 0 12px 0 8px;
+  }
+}

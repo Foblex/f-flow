@@ -4,6 +4,7 @@ import { FMediator } from '../../../_libs/f-mediator';
 import { castToEnum } from '../../../_libs/f-utils';
 import { F_CONNECTION_CONTENT, FConnectionContentBase } from './models';
 import { PolylineContentAlign } from './utils';
+import { F_CONNECTION_COMPONENTS_PARENT } from '../../models';
 
 /**
  * Directive for placing custom user content (text, icons, buttons, etc.)
@@ -43,6 +44,7 @@ import { PolylineContentAlign } from './utils';
 export class FConnectionContent extends FConnectionContentBase implements OnInit {
   private readonly _mediator = inject(FMediator);
   private readonly _injector = inject(Injector);
+  private readonly _connection = inject(F_CONNECTION_COMPONENTS_PARENT);
 
   public override readonly position = input<number, unknown>(0.5, {
     transform: (x) => {
@@ -70,7 +72,11 @@ export class FConnectionContent extends FConnectionContentBase implements OnInit
         this.offset();
         this.position();
         this.align();
-        untracked(() => this._mediator.execute(new EmitConnectionsChangesRequest()));
+        untracked(() =>
+          this._mediator.execute(
+            EmitConnectionsChangesRequest.forConnection(this._connection.fId()),
+          ),
+        );
       },
       { injector: this._injector },
     );

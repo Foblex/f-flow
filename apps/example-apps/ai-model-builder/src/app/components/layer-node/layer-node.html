@@ -1,0 +1,52 @@
+@for (port of inputs(); track port.id; let index = $index) {
+  <span
+    class="port input-port"
+    fConnector
+    fConnectorType="target"
+    fConnectorConnectableSide="top"
+    [fConnectorId]="port.id"
+    [fConnectorMultiple]="false"
+    [style.left.%]="((index + 1) * 100) / (inputs().length + 1)"
+  >
+    @if (port.label) {
+      <span class="port-label">{{ port.label }}</span>
+    }
+  </span>
+}
+
+<div class="layer-header">
+  <span class="layer-tile">
+    <mat-icon [class.filled]="status() === 'error'">{{ tileIcon() }}</mat-icon>
+  </span>
+  <div class="layer-text">
+    <strong class="layer-label">{{ node().label }}</strong>
+    @if (analysis()?.message; as message) {
+      <span
+        class="layer-supporting layer-message"
+        [class.is-error]="status() === 'error'"
+        [title]="message"
+      >{{ message }}</span>
+    } @else {
+      <span class="layer-supporting">{{ summary() }}</span>
+    }
+  </div>
+</div>
+
+<div class="layer-footer">
+  <span
+    class="shape-chip"
+    [class.empty]="!analysis()?.outputShape"
+  >{{ outputShape() }}</span>
+  <span class="param-count">{{ params() }} params</span>
+</div>
+
+@if (definition().hasOutput) {
+  <span
+    class="port output-port"
+    fConnector
+    fConnectorType="source"
+    [fConnectorSelfConnectable]="false"
+    fConnectorConnectableSide="bottom"
+    [fConnectorId]="outputId()"
+  ></span>
+}

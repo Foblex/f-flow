@@ -1,0 +1,48 @@
+<mat-slide-toggle
+  class="live-toggle"
+  hideIcon
+  [checked]="store.isLive()"
+  (change)="store.toggleLive()"
+  >Live</mat-slide-toggle
+>
+
+<!-- announces Solved / Error / Paused / Empty as the circuit changes -->
+<span class="status" role="status" [attr.data-tone]="status().tone">
+  <mat-icon class="status-icon">{{ status().icon }}</mat-icon>
+  <span class="visually-hidden">Simulation: </span>{{ status().label }}
+</span>
+
+<dl class="readings">
+  @for (reading of readings(); track reading.label) {
+  <div class="reading" [class.is-current]="reading.isCurrent">
+    <dt class="reading-label">{{ reading.label }}</dt>
+    <dd class="reading-value">{{ reading.value }}</dd>
+  </div>
+  }
+</dl>
+
+<button
+  class="drawer-button"
+  matButton="outlined"
+  type="button"
+  [attr.aria-label]="drawerButtonLabel()"
+  [attr.aria-expanded]="drawerOpen()"
+  [attr.aria-controls]="drawerOpen() ? drawerId : null"
+  (click)="drawerToggled.emit()"
+>
+  <span class="drawer-button-content">
+    <span class="drawer-button-reading">
+      <span class="reading-label">Nets</span>
+      <span class="reading-value">{{ netCount() ?? '—' }}</span>
+    </span>
+    @if (issues(); as issues) {
+    <span class="issue-summary" [attr.data-tone]="issues.tone">
+      <mat-icon class="issue-icon">{{ issues.icon }}</mat-icon>
+      @if (issues.count) {
+      <span class="issue-count">{{ issues.count }}</span>
+      }
+    </span>
+    }
+    <mat-icon class="expand-icon">{{ drawerOpen() ? 'expand_more' : 'expand_less' }}</mat-icon>
+  </span>
+</button>

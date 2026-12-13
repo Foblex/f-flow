@@ -1,0 +1,220 @@
+// M3 outlined card. `--layer-color` / `--layer-container` come from the global
+// `[data-category]` rules. The size is fixed (224 × 84): the studio lays nodes out
+// with the same constants, and a problem replaces the supporting line instead of
+// adding one.
+:host {
+  // the error ring and the elevation share `box-shadow`
+  --layer-node-ring: 0 0 0 0 transparent;
+  --layer-node-elevation: 0 0 0 0 transparent;
+
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: 224px;
+  height: 84px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 12px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  box-shadow: var(--layer-node-ring), var(--layer-node-elevation);
+  cursor: grab;
+  transition: box-shadow 120ms ease;
+
+  &:hover {
+    --layer-node-elevation: var(--mat-sys-level1);
+  }
+
+  // the library puts `f-selected` on the `fNode` host
+  &.f-selected {
+    --layer-node-elevation: var(--mat-sys-level2);
+
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+
+  // 2px error border: the 1px border plus a 1px inset ring, so the card keeps its size
+  &[data-status='error'] {
+    --layer-node-ring: inset 0 0 0 1px var(--mat-sys-error);
+
+    border-color: var(--mat-sys-error);
+
+    .layer-tile {
+      color: var(--mat-sys-error);
+      background: var(--mat-sys-error-container);
+    }
+  }
+
+  &[data-status='blocked'] {
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--mat-sys-outline);
+  }
+
+  &[data-status='unused'] {
+    opacity: 0.6;
+
+    .param-count {
+      text-decoration: line-through;
+    }
+  }
+
+  &[data-status='blocked'],
+  &[data-status='unused'] {
+    .layer-tile {
+      color: var(--mat-sys-on-surface-variant);
+      background: var(--mat-sys-surface-container-highest);
+    }
+  }
+}
+
+.layer-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.layer-tile {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--layer-color);
+  background: var(--layer-container);
+  border-radius: 8px;
+
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  .filled {
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+.layer-text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.layer-label,
+.layer-supporting {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-label {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+}
+
+.layer-supporting {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+
+  &.is-error {
+    color: var(--mat-sys-error);
+  }
+}
+
+.layer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.shape-chip {
+  overflow: hidden;
+  padding: 1px 6px;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 6px;
+  font: 500 11px/16px var(--model-mono-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // no output shape yet: same box, dashed outline instead of the fill
+  &.empty {
+    padding: 0 5px;
+    color: var(--mat-sys-on-surface-variant);
+    background: transparent;
+    border: 1px dashed var(--mat-sys-outline);
+  }
+}
+
+.param-count {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+  white-space: nowrap;
+}
+
+// Ports: hollow while free, filled with a surface ring once connected.
+// While a connection is dragged the library marks the valid targets
+// `f-connector-connectable`; a single-connection target that is already taken
+// is `f-connector-not-connectable`.
+// Every state draws its ring with `box-shadow`, so the port box never changes size.
+.port {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--mat-sys-surface-container-lowest);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--layer-color);
+  cursor: crosshair;
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease;
+
+  &.f-connector-connected {
+    background: var(--layer-color);
+    box-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest);
+  }
+
+  &.f-connector-connectable {
+    background: var(--mat-sys-primary);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
+  }
+}
+
+:host-context(.f-connections-dragging) .port.f-connector-not-connectable {
+  background: var(--mat-sys-outline);
+  box-shadow: none;
+  opacity: 0.4;
+}
+
+.input-port {
+  top: -7px;
+  translate: -50% 0;
+}
+
+.output-port {
+  bottom: -7px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+// merge inputs are numbered; the number sits above the card, beside its port
+.port-label {
+  position: absolute;
+  bottom: 6px;
+  left: calc(100% + 2px);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+  pointer-events: none;
+}

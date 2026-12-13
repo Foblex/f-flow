@@ -1,0 +1,85 @@
+<div class="palette-search">
+  <mat-form-field
+    class="search"
+    appearance="outline"
+    subscriptSizing="dynamic"
+  >
+    <mat-icon matPrefix>search</mat-icon>
+    <input
+      matInput
+      type="search"
+      placeholder="Search"
+      aria-label="Search layers"
+      [value]="store.paletteQuery()"
+      (input)="search($event)"
+    />
+  </mat-form-field>
+</div>
+
+<div class="palette-groups">
+  @if (store.paletteBlocks().length) {
+    <section class="palette-group">
+      <h3>Blocks</h3>
+      @for (block of store.paletteBlocks(); track block.kind) {
+        <!-- a press starts a drag that moves the item away, so the tooltip is closed up front -->
+        <button
+          #blockTooltip="matTooltip"
+          class="palette-item"
+          type="button"
+          fExternalItem
+          [fData]="blockData(block.kind)"
+          [attr.data-category]="blockKinds[block.kind].token"
+          [attr.aria-label]="'Add ' + block.name"
+          [matTooltip]="block.description"
+          matTooltipPosition="right"
+          matTooltipShowDelay="500"
+          matTooltipTouchGestures="off"
+          (pointerdown)="blockTooltip.hide(0)"
+          (click)="blockRequested.emit(block.kind)"
+        >
+          <span class="item-body">
+            <span class="item-icon block-icon">
+              <mat-icon>{{ blockKinds[block.kind].icon }}</mat-icon>
+            </span>
+            <span class="item-name">{{ block.name }}</span>
+          </span>
+        </button>
+      }
+    </section>
+  }
+  @for (group of store.paletteGroups(); track group.category) {
+    <section class="palette-group" [attr.data-category]="categories[group.category].token">
+      <h3>{{ group.label }}</h3>
+      @for (layer of group.layers; track layer.type) {
+        <button
+          #layerTooltip="matTooltip"
+          class="palette-item"
+          type="button"
+          fExternalItem
+          [fData]="layerData(layer.type)"
+          [attr.data-category]="categories[layer.category].token"
+          [attr.aria-label]="'Add ' + layer.name"
+          [matTooltip]="layer.description"
+          matTooltipPosition="right"
+          matTooltipShowDelay="500"
+          matTooltipTouchGestures="off"
+          (pointerdown)="layerTooltip.hide(0)"
+          (click)="layerRequested.emit(layer.type)"
+        >
+          <!-- the drag leaves an inline display on the item itself, so the layout lives one level down -->
+          <span class="item-body">
+            <span class="item-icon">
+              <mat-icon>{{ layer.icon }}</mat-icon>
+            </span>
+            <span class="item-name">{{ layer.name }}</span>
+          </span>
+        </button>
+      }
+    </section>
+  }
+  @if (!store.paletteGroups().length && !store.paletteBlocks().length) {
+    <p class="empty">Nothing matches “{{ store.paletteQuery() }}”.</p>
+  }
+</div>
+
+<footer class="palette-hint">Drag onto the canvas or click to add</footer>

@@ -5,7 +5,9 @@ import { FLayoutEngine } from '../f-layout-engine';
 import { IFLayoutNodePosition } from '../models';
 import { FComponentsStore } from '../../../../f-storage';
 import { FFlowBase } from '../../../../f-flow';
+import { FNodeBase } from '../../../../f-node';
 import { normalizeFlowLayoutData } from './normalize-flow-layout-data';
+import { F_LAYOUT_HOLD_FAILSAFE_MS } from './f-layout-hold-failsafe';
 
 const FLOW_LAYOUT_DEBOUNCE_MS = 1;
 
@@ -19,12 +21,19 @@ interface IFlowRegistration {
   raf2: number | null;
   unsubs: (() => void)[];
   runId: number;
+  // The newest pass that has started and not finished (auto or explicit relayout).
+  // Only it can still be applied — an older one is discarded — so only it is owed.
+  owedRunId: number | null;
+  // failsafe for the lifecycle hold: armed while that pass is running, see _syncHoldFailsafe
+  holdTimeoutId: ReturnType<typeof setTimeout> | null;
+  isHoldExpired: boolean;
   isApplying: boolean;
 }
 
 @Injectable()
 export class FLayoutController {
   private readonly _destroyRef = inject(DestroyRef);
+  private readonly _holdFailsafeMs = inject(F_LAYOUT_HOLD_FAILSAFE_MS);
 
   private readonly _flows = new Map<string, IFlowRegistration>();
 
@@ -56,6 +65,9 @@ export class FLayoutController {
       raf2: null,
       unsubs: [],
       runId: 0,
+      owedRunId: null,
+      holdTimeoutId: null,
+      isHoldExpired: false,
       isApplying: false,
     };
 
@@ -80,7 +92,10 @@ export class FLayoutController {
 
     registration.unsubs.forEach((unsub) => unsub());
     this._clearScheduledWork(registration);
+    this._clearHoldFailsafe(registration);
     this._flows.delete(flowId);
+    // nothing is owed to a flow that left the controller
+    registration.store.setPendingLayout(false);
   }
 
   public handleModeChanged(mode: EFLayoutMode): void {
@@ -159,16 +174,26 @@ export class FLayoutController {
     }
 
     this._cancelAnimationFrames(registration);
+    // the scheduled pass supersedes whatever is still running: it is what the flow is owed now
+    registration.owedRunId = null;
     registration.timeoutId = setTimeout(() => {
       registration.timeoutId = null;
       this._runAfterNextPaint(registration, () => void this._relayoutFlowIfReady(flowId));
     }, FLOW_LAYOUT_DEBOUNCE_MS);
+    this._syncPendingLayout(flowId, registration);
   }
 
   private async _relayoutFlowIfReady(flowId: string): Promise<void> {
     const registration = this._flows.get(flowId);
 
-    if (!registration || !this._engine || this._engine.getMode() !== EFLayoutMode.AUTO) {
+    if (!registration) {
+      return;
+    }
+
+    if (!this._engine || this._engine.getMode() !== EFLayoutMode.AUTO) {
+      // the scheduled pass is dropped (engine gone or mode switched): nothing is owed anymore
+      this._syncPendingLayout(flowId, registration);
+
       return;
     }
 
@@ -189,38 +214,116 @@ export class FLayoutController {
       return;
     }
 
-    const graph = normalizeFlowLayoutData(registration.flow.getState({ measuredSize: true }));
+    // The pass is owed to the flow from here until it has been applied (or
+    // found nothing to move, or failed): the render lifecycle waits for it.
+    // A newer pass takes the slot over — and gets a failsafe window of its own.
     const runId = ++registration.runId;
-    const result = await this._engine.calculate(graph.nodes, graph.connections, {
-      flowId,
-      mode: this._engine.getMode(),
-    });
-    const nextRegistration = this._flows.get(flowId);
-
-    if (!nextRegistration || nextRegistration.runId !== runId) {
-      return;
-    }
-
-    const changedNodes = this._applyPositions(nextRegistration.store, result.nodes);
-
-    if (!changedNodes.length) {
-      return;
-    }
-
-    nextRegistration.isApplying = true;
+    registration.owedRunId = runId;
+    this._clearHoldFailsafe(registration);
+    this._syncPendingLayout(flowId, registration);
 
     try {
-      nextRegistration.flow.redraw();
-      this._emitWriteback(flowId, result.nodes, graph.nodeIds, graph.groupIds);
-    } finally {
-      queueMicrotask(() => {
-        const current = this._flows.get(flowId);
-
-        if (current) {
-          current.isApplying = false;
-        }
+      const graph = normalizeFlowLayoutData(registration.flow.getState({ measuredSize: true }));
+      const result = await this._engine.calculate(graph.nodes, graph.connections, {
+        flowId,
+        mode: this._engine.getMode(),
       });
+      const nextRegistration = this._flows.get(flowId);
+
+      if (!nextRegistration || nextRegistration.runId !== runId) {
+        return;
+      }
+
+      const changedNodes = this._applyPositions(nextRegistration.store, result.nodes);
+
+      if (!changedNodes.length) {
+        return;
+      }
+
+      nextRegistration.isApplying = true;
+
+      try {
+        nextRegistration.flow.redraw();
+        this._emitWriteback(flowId, result.nodes, graph.nodeIds, graph.groupIds);
+      } finally {
+        queueMicrotask(() => {
+          const current = this._flows.get(flowId);
+
+          if (current) {
+            current.isApplying = false;
+          }
+        });
+      }
+    } finally {
+      if (registration.owedRunId === runId) {
+        registration.owedRunId = null;
+      }
+      this._syncPendingLayout(flowId, registration);
     }
+  }
+
+  /**
+   * Mirrors "this flow is owed a layout pass" into its store: a pass is
+   * scheduled (timer or frames) or the newest started one is still running.
+   * The flag is read from the live registration — a run that began before the
+   * flow was re-registered must not clear what the new registration has raised.
+   */
+  private _syncPendingLayout(flowId: string, registration: IFlowRegistration): void {
+    const live = this._flows.get(flowId);
+    const owner = live?.store === registration.store ? live : undefined;
+
+    if (!owner) {
+      registration.store.setPendingLayout(false);
+
+      return;
+    }
+
+    const isScheduled = owner.timeoutId !== null || owner.raf1 !== null || owner.raf2 !== null;
+    const isRunning = owner.owedRunId !== null;
+
+    this._syncHoldFailsafe(flowId, owner, isRunning);
+
+    registration.store.setPendingLayout(isScheduled || (isRunning && !owner.isHoldExpired));
+  }
+
+  /**
+   * A pass that never finishes (an engine whose `calculate()` neither resolves
+   * nor rejects) must not hold the render lifecycle forever. The window runs
+   * only while a pass is actually running: the scheduled phase cannot hang on
+   * its own — it waits for the same frames the lifecycle's own pass waits for —
+   * so a background tab or a long progressive mount must not use the window up.
+   * When it expires that pass is written off; the next one gets a fresh window,
+   * and a late result is still applied as usual.
+   */
+  private _syncHoldFailsafe(
+    flowId: string,
+    registration: IFlowRegistration,
+    isRunning: boolean,
+  ): void {
+    if (!isRunning) {
+      this._clearHoldFailsafe(registration);
+
+      return;
+    }
+
+    if (registration.isHoldExpired || registration.holdTimeoutId !== null) {
+      return;
+    }
+
+    registration.holdTimeoutId = setTimeout(() => {
+      registration.holdTimeoutId = null;
+      registration.isHoldExpired = true;
+      this._syncPendingLayout(flowId, registration);
+    }, this._holdFailsafeMs);
+  }
+
+  private _clearHoldFailsafe(registration: IFlowRegistration): void {
+    if (registration.holdTimeoutId !== null) {
+      clearTimeout(registration.holdTimeoutId);
+      registration.holdTimeoutId = null;
+    }
+
+    registration.isHoldExpired = false;
   }
 
   private _emitWriteback(
@@ -246,17 +349,23 @@ export class FLayoutController {
     store: FComponentsStore,
     nodes: IFLayoutNodePosition[],
   ): IFLayoutNodePosition[] {
-    return nodes.filter((node) => {
+    const movedNodes: FNodeBase[] = [];
+    const changed = nodes.filter((node) => {
       const registeredNode = store.nodes.get(node.id);
 
       if (!registeredNode || PointExtensions.isEqual(registeredNode._position, node.position)) {
         return false;
       }
 
-      registeredNode.position.set({ ...node.position });
+      registeredNode.applyPosition({ ...node.position });
+      movedNodes.push(registeredNode);
 
       return true;
     });
+
+    store.fDraggable?.notifyTransformsChanged('layout', movedNodes);
+
+    return changed;
   }
 
   private _buildNodeSignature(store: FComponentsStore): string {

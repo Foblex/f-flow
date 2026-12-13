@@ -1,0 +1,165 @@
+<!-- the two top bars share a row: a long circuit name gives way before it runs under the view bar -->
+<div class="top-bars">
+  <circuit-title-bar
+    #titleBar
+    class="title-bar"
+    (templateRequested)="loadTemplate($event)"
+    (rotateRequested)="store.rotateSelected()"
+  />
+
+  <circuit-view-bar
+    #viewBar
+    class="view-bar"
+    [sheetOpen]="sheetOpen()"
+    (viewportActionRequested)="executeViewportAction($event)"
+    (resetRequested)="confirmReset()"
+    (sheetToggled)="toggleSheet()"
+  />
+</div>
+
+<circuit-parts-rail #rail class="parts-rail" (partRequested)="addPartAtCenter($event)" />
+
+<main class="board">
+  <!-- the state plugin does not record bend points: a finished bend drag goes to the store -->
+  <f-flow
+    fDraggable
+    hCellSize="20"
+    vCellSize="20"
+    fCellSizeWhileDragging
+    [fDropToGroup]="false"
+    aria-label="Schematic"
+    (fFullRendered)="flowRendered()"
+    (fConnectionWaypointsChanged)="store.setWireWaypoints($event.connectionId, $event.waypoints)"
+  >
+    <!-- the blueprint / paper grid, on the same 20px cells the parts snap to -->
+    <f-background>
+      <circuit-grid-pattern />
+    </f-background>
+
+    <!-- Shift + drag selects several parts -->
+    <f-selection-area />
+
+    <f-canvas
+      fZoom
+      [fZoomMinimum]="minZoom"
+      [fZoomMaximum]="maxZoom"
+      [scale]="graph.transform().scale"
+      [position]="graph.transform().position"
+    >
+      <f-connection-for-create
+        fType="segment"
+        fBehavior="fixed"
+        [fRadius]="0"
+        [fOffset]="wireOffset"
+      />
+
+      <f-snap-connection
+        fType="segment"
+        fBehavior="fixed"
+        [fRadius]="0"
+        [fOffset]="wireOffset"
+        [fSnapThreshold]="24"
+      />
+
+      <!--
+        The wires the user selects, bends and rewires. A wire that carries current animates
+        its own path: dashes run from + to −, faster with more current.
+      -->
+      @for (item of wires(); track item.wire.id) {
+      <f-connection
+        fType="segment"
+        fBehavior="fixed"
+        [fRadius]="0"
+        [fOffset]="wireOffset"
+        [fReassignableStart]="true"
+        [fConnectionId]="item.wire.id"
+        [fSourceId]="item.wire.sourceId"
+        [fTargetId]="item.wire.targetId"
+        [class.wire-live]="item.view.isLive"
+        [class.wire-flow]="item.view.hasFlow"
+        [class.wire-reverse]="item.view.isReverse"
+        [style.--wire-period]="item.view.period"
+        [class.wire-short]="item.view.isShort"
+        [class.wire-idle]="item.view.isIdle"
+        [class.wire-selected]="selectedWireIds().has(item.wire.id)"
+        (pointerenter)="hoveredWireId.set(item.wire.id)"
+        (pointerleave)="leaveWire(item.wire.id)"
+      >
+        <!-- bend points: drag a square to move it, the faint one to add a bend, right-click to remove -->
+        <f-connection-waypoints
+          [radius]="waypointHitRadius"
+          [waypoints]="item.waypoints"
+          [visibility]="hoveredWireId() === item.wire.id || selectedWireIds().has(item.wire.id)"
+        />
+
+        <!-- the library positions these hosts; the looks live on the inner spans -->
+        @if (item.view.voltage; as voltage) {
+        <span fConnectionContent aria-hidden="true" [position]="item.view.voltageAt" [offset]="-12"
+          ><span class="net-voltage">{{ voltage }}</span></span
+        >
+        } @if (item.view.current; as current) {
+        <span fConnectionContent aria-hidden="true" [position]="item.view.currentAt" [offset]="14"
+          ><span class="current-chip">{{ current }}</span></span
+        >
+        }
+      </f-connection>
+      } @for (part of graph.nodes(); track part.id) {
+      <circuit-part
+        fNode
+        fDragHandle
+        [fNodeId]="part.id"
+        [fNodeTransform]="{ x: part.position.x, y: part.position.y, rotate: part.rotate ?? 0 }"
+        [part]="part"
+        [result]="partResult(part.id)"
+      />
+      }
+    </f-canvas>
+  </f-flow>
+</main>
+
+@if (sheetOpen()) {
+<circuit-part-sheet
+  #sheet
+  class="part-sheet"
+  (closeRequested)="closeSheet()"
+  (deleteRequested)="deletePart($event)"
+  (partFocused)="focusPart($event)"
+/>
+}
+
+<!-- the readout bar, with the circuit drawer pulled up above it -->
+<div class="readout-dock">
+  @if (drawerOpen()) {
+  <circuit-drawer
+    #drawer
+    class="drawer"
+    (partFocused)="focusPart($event)"
+    (closeRequested)="closeDrawer()"
+  />
+  }
+
+  <circuit-readout
+    #readout
+    class="readout"
+    [drawerOpen]="drawerOpen()"
+    (drawerToggled)="toggleDrawer()"
+  />
+</div>
+
+<!-- the snack bar after a template switch; `snackBarRef` comes from MatSnackBar -->
+<ng-template #templateLoaded let-snackBarRef="snackBarRef">
+  <div class="snack-bar-row">
+    <span matSnackBarLabel>Template loaded</span>
+    <div matSnackBarActions class="snack-bar-actions">
+      <button matButton matSnackBarAction (click)="snackBarRef.dismissWithAction()">Undo</button>
+      <button
+        matIconButton
+        class="snack-bar-dismiss"
+        aria-label="Dismiss"
+        (click)="dismissTemplateUndo(snackBarRef)"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+  </div>
+</ng-template>

@@ -1,0 +1,266 @@
+@use '@angular/material' as mat;
+@use '@foblex/flow/styles' as flow-theme;
+
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0');
+
+@include flow-theme.theme-tokens();
+
+// no node mixin: it forces node sizes, and every part sets its own grid-sized box
+f-flow {
+  @include flow-theme.connection($scoped: false);
+  @include flow-theme.selection-area($scoped: false);
+  @include flow-theme.minimap($scoped: false);
+}
+
+// Angular Material 3: system tokens (`--mat-sys-*`) follow `color-scheme`,
+// so the dark ("blueprint") theme only flips `color-scheme` on the root.
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$cyan-palette,
+        tertiary: mat.$orange-palette,
+        theme-type: color-scheme,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+// `index.html` ships the attribute (blueprint is the default) and a copy of this rule, so
+// the first paint is dark before this stylesheet has loaded.
+:root[data-circuit-theme-dark] {
+  color-scheme: dark;
+}
+
+// What Material does not define: the drawing sheet, the ink, the current and the part colors.
+// Light is the "paper" theme, dark the "blueprint" theme.
+:root {
+  --circuit-mono-font: 'Roboto Mono', 'SFMono-Regular', Menlo, monospace;
+
+  --circuit-canvas: light-dark(#f7f9fc, #0b2545);
+  --circuit-grid-minor: light-dark(rgba(30, 90, 180, 0.08), rgba(150, 190, 255, 0.1));
+  --circuit-grid-major: light-dark(rgba(30, 90, 180, 0.18), rgba(150, 190, 255, 0.22));
+  --circuit-ink: light-dark(#10284a, #d6e6ff);
+  --circuit-ink-muted: light-dark(#4a6a94, #8fb0e0);
+
+  // the current dots and strokes; text uses the darker paper shade, which keeps 4.5:1
+  --circuit-current: light-dark(#e65100, #ffb74d);
+  --circuit-current-text: light-dark(#a33c00, #ffb74d);
+  --circuit-current-container: light-dark(#ffdbc8, #4a2800);
+  --circuit-on-current-container: light-dark(#341100, #ffddb3);
+  --circuit-success: light-dark(#146c2e, #88d990);
+
+  --circuit-led-red: light-dark(#e53935, #ff6f61);
+  --circuit-led-green: light-dark(#2e7d32, #81c784);
+  --circuit-led-blue: light-dark(#1565c0, #64b5f6);
+  --circuit-led-white: light-dark(#9e9e9e, #f5f5f5);
+  --circuit-lamp: light-dark(#f9a825, #ffd54f);
+
+  // the instrument display of the part sheet, the drawer's sources and the meters; the
+  // dim captions stay dimmer than the digits but keep 4.5:1 on the display
+  --circuit-lcd-bg: light-dark(#e2ebe8, #06121f);
+  --circuit-lcd-ink: light-dark(#0f3b3f, #7ff2fb);
+  --circuit-lcd-dim: light-dark(rgba(15, 59, 63, 0.75), rgba(127, 242, 251, 0.6));
+
+  // the floating panels' lift; deeper on the blueprint, where a light shadow vanishes
+  --circuit-float-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-circuit-theme-dark] {
+  --circuit-float-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--mat-sys-on-surface);
+  background: var(--circuit-canvas);
+  font: var(--mat-sys-body-medium);
+  -webkit-font-smoothing: antialiased;
+}
+
+.mat-icon {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+// Keyboard focus on any Material button gets a ring on top of M3's faint focus tint, in
+// every panel and in the overlays (dialog, snack bar). On the snack bar's inverse
+// surface the ring takes the inverse primary.
+.mat-mdc-button-base:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.mat-mdc-snack-bar-container .mat-mdc-button-base:focus-visible {
+  outline-color: var(--mat-sys-inverse-primary);
+}
+
+.f-flow {
+  // the library's own tokens switch on `.dark`, not on this app's theme: map them to the app
+  --ff-flow-background-color: transparent;
+  --ff-canvas-background-color: transparent;
+  --ff-connection-color: var(--circuit-ink);
+  --ff-connection-width: 2px;
+  --ff-connection-hit-width: 16px;
+  --ff-connection-selected-color: var(--mat-sys-primary);
+  --ff-connection-hover-color: color-mix(in srgb, var(--circuit-ink) 12%, transparent);
+  --ff-snap-connection-color: var(--circuit-ink-muted);
+  // the Shift + drag rectangle
+  --ff-selection-area-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  --ff-selection-area-border-color: var(--mat-sys-primary);
+
+  // connection content is only a positioned box: the app styles its voltage labels and current chips
+  --ff-connection-content-color: var(--circuit-ink);
+  --ff-connection-content-background-color: transparent;
+  --ff-connection-content-border-color: transparent;
+  --ff-connection-content-border-color-selected: transparent;
+  --ff-connection-content-padding-x: 0;
+  --ff-connection-content-padding-y: 0;
+
+  --ff-minimap-background-color: var(--mat-sys-surface-container);
+  --ff-minimap-border-color: var(--mat-sys-outline-variant);
+  --ff-minimap-node-color: var(--circuit-ink-muted);
+  --ff-minimap-node-selected-color: var(--mat-sys-primary);
+  --ff-minimap-view-color: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+  --ff-minimap-view-border-color: var(--mat-sys-primary);
+  --ff-minimap-border-radius: 12px;
+  --ff-minimap-shadow: var(--mat-sys-level2);
+
+  // the studio paints the blueprint / paper grid behind the flow
+  background: transparent;
+}
+
+.f-selection-area {
+  border-radius: 4px;
+}
+
+// Wires: a solid conductor. Paused (no analysis): ink. Solved but carrying no current:
+// muted ink. Carrying current: the wire's own path runs dashes in the current color
+// (below). A short: solid error color. Selected: primary color.
+// Global, because the paths live inside the library's connection component.
+f-flow .f-connection {
+  &.wire-idle .f-connection-path {
+    stroke: var(--circuit-ink-muted);
+  }
+
+  &.wire-short .f-connection-path,
+  &.f-selected .f-connection-path,
+  &.wire-selected .f-connection-path {
+    stroke-width: 3px;
+  }
+
+  &.wire-short .f-connection-path {
+    stroke: var(--mat-sys-error);
+  }
+
+  &.f-selected .f-connection-path,
+  &.wire-selected .f-connection-path {
+    stroke: var(--mat-sys-primary);
+  }
+
+  // Bend points, on the hovered or selected wire: small primary squares like the terminals.
+  // The library draws round handles, its hit area; each is clipped to the square inside
+  // it. The faint, smaller square in the middle of a stretch adds a bend when dragged.
+  // Below the wire labels.
+  .f-connection-waypoints {
+    z-index: 2;
+
+    .f-waypoint,
+    .f-candidate {
+      fill: var(--mat-sys-primary);
+      stroke: none;
+      stroke-width: 0;
+      cursor: move;
+    }
+
+    .f-waypoint {
+      clip-path: inset(2px);
+    }
+
+    .f-candidate {
+      clip-path: inset(3px);
+      fill-opacity: 0.5;
+
+      &:hover {
+        fill-opacity: 1;
+      }
+    }
+  }
+}
+
+// The current: a wire that carries it animates its own path — long dashes with short gaps
+// in the current color, so it still reads as a conductor, running from the wire's source
+// to its target (or back with `wire-reverse`), one dash per `--wire-period`, which
+// shortens as the current grows. A selected wire keeps the dashes in the primary color.
+// One path, no extra layer: the wire stays the only connection the user touches.
+@keyframes circuit-current {
+  from {
+    stroke-dashoffset: 16;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+f-flow .f-connection.wire-flow {
+  .f-connection-path {
+    stroke-width: 2.5px;
+    stroke-dasharray: 12 4;
+    animation: circuit-current var(--wire-period, 1s) linear infinite;
+  }
+
+  &:not(.f-selected, .wire-selected) .f-connection-path {
+    stroke: var(--circuit-current);
+  }
+
+  &.wire-reverse .f-connection-path {
+    animation-direction: reverse;
+  }
+}
+
+// without motion the current still shows: a solid line in the current color
+@media (prefers-reduced-motion: reduce) {
+  f-flow .f-connection.wire-flow .f-connection-path {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+
+.cdk-overlay-container {
+  z-index: 1000;
+}
+
+// the templates gallery: a 2×2 grid of cards; M3 menus otherwise cap at 280px
+.mat-mdc-menu-panel.circuit-templates-menu {
+  @include mat.menu-overrides(
+    (
+      container-shape: 24px,
+      container-color: var(--mat-sys-surface-container-high),
+      container-elevation-shadow: var(--circuit-float-shadow),
+    )
+  );
+
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  margin-top: 16px; // 8px clear of the pill
+}
+
+// the "Template loaded" snack bar rises above the readout bar that shares the bottom edge
+.mat-mdc-snack-bar-container.circuit-snack-bar {
+  margin-bottom: 88px;
+}

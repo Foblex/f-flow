@@ -37,8 +37,10 @@ export class AttachTargetConnectionDragHandlersToNode implements IExecution<
   }
 
   private _getNodeInputIds(nodeOrGroup: FNodeBase): string[] {
+    const nodeId = nodeOrGroup.fId();
+
     return getAllTargetConnectors(this._store)
-      .filter((x) => nodeOrGroup.isContains(x.hostElement))
+      .filter((x) => x.fNodeId === nodeId)
       .map((x) => x.fId());
   }
 
@@ -46,27 +48,20 @@ export class AttachTargetConnectionDragHandlersToNode implements IExecution<
     connection: FConnectionBase,
     request: AttachTargetConnectionDragHandlersToNodeRequest,
   ): void {
-    let connectionHandler = this._getExistingConnectionHandler(request.handlerPool, connection);
+    let connectionHandler = request.handlerPool.get(connection.fId());
     if (!connectionHandler) {
       connectionHandler = this._createConnectionHandler(request.sourceIds, connection);
-      request.handlerPool.push(connectionHandler);
+      request.handlerPool.set(connection.fId(), connectionHandler);
     }
     request.dragHandler.targetConnectionHandlers.push(connectionHandler);
   }
 
-  private _getExistingConnectionHandler(
-    existingConnectionHandlers: DragNodeConnectionHandlerBase[],
-    connection: FConnectionBase,
-  ): DragNodeConnectionHandlerBase | undefined {
-    return existingConnectionHandlers.find((x) => x.connection.fId() === connection.fId());
-  }
-
   private _createConnectionHandler(
-    outputIds: string[],
+    outputIds: ReadonlySet<string>,
     connection: FConnectionBase,
   ): DragNodeConnectionHandlerBase {
     let result: DragNodeConnectionHandlerBase | undefined;
-    if (outputIds.includes(connection.sourceId())) {
+    if (outputIds.has(connection.sourceId())) {
       result = this._dragInjector.createInstance(DragNodeConnectionBothSidesHandler);
     } else {
       result = this._dragInjector.createInstance(DragNodeConnectionTargetHandler);

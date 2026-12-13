@@ -9,6 +9,7 @@ import {
   OnChanges,
   OnDestroy,
   OnInit,
+  SimpleChanges,
   ViewEncapsulation,
 } from '@angular/core';
 import { EmitConnectionsChangesRequest } from '../../f-storage';
@@ -121,8 +122,29 @@ export class FConnectionComponent extends FConnectionBase implements OnInit, OnC
     this._mediator.execute(new AddConnectionToStoreRequest(this));
   }
 
-  public ngOnChanges(): void {
-    this._mediator.execute(new EmitConnectionsChangesRequest());
+  public ngOnChanges(changes: SimpleChanges): void {
+    // Reassigning an endpoint must clear the old connector's connected state,
+    // which only a full pass resets; every other input change is local to this
+    // connection. The first change carries no previous endpoint, so it stays
+    // scoped — during a progressive mount each chunk would otherwise force a
+    // pass over everything registered so far.
+    if (this._isEndpointReassigned(changes)) {
+      this._mediator.execute(new EmitConnectionsChangesRequest());
+
+      return;
+    }
+
+    this._mediator.execute(EmitConnectionsChangesRequest.forConnection(this.fId()));
+  }
+
+  private _isEndpointReassigned(changes: SimpleChanges): boolean {
+    // endpoint resolution reads sourceId = fSourceId() || fOutputId() (same for
+    // target), so both the live and the deprecated input pair count
+    return ['fSourceId', 'fTargetId', 'fOutputId', 'fInputId'].some((key) => {
+      const change = changes[key];
+
+      return !!change && !change.firstChange;
+    });
   }
 
   public ngOnDestroy(): void {

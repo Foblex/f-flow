@@ -1,0 +1,172 @@
+<nav class="actions" aria-label="Model controls">
+  <div class="tool-group">
+    <button
+      matIconButton
+      type="button"
+      aria-label="Undo"
+      matTooltip="Undo"
+      [disabled]="!store.graph.canUndo()"
+      (click)="store.graph.undo()"
+    >
+      <mat-icon>undo</mat-icon>
+    </button>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Redo"
+      matTooltip="Redo"
+      [disabled]="!store.graph.canRedo()"
+      (click)="store.graph.redo()"
+    >
+      <mat-icon>redo</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="tool-group">
+    <button
+      class="templates-button"
+      matButton="tonal"
+      type="button"
+      aria-label="Templates"
+      [matMenuTriggerFor]="templateMenu"
+      (menuOpened)="isTemplateMenuOpen.set(true)"
+      (menuClosed)="isTemplateMenuOpen.set(false)"
+    >
+      <mat-icon>dashboard_customize</mat-icon>
+      <span class="button-label">Templates</span>
+      <mat-icon
+        class="templates-arrow"
+        iconPositionEnd
+      >{{ isTemplateMenuOpen() ? 'arrow_drop_up' : 'arrow_drop_down' }}</mat-icon>
+    </button>
+    <button
+      matButton="text"
+      type="button"
+      aria-label="Arrange layers automatically"
+      matTooltip="Arrange layers"
+      [disabled]="isArranging()"
+      (click)="arrangeRequested.emit()"
+    >
+      <mat-icon>account_tree</mat-icon>
+      <span class="button-label">Arrange</span>
+    </button>
+  </div>
+
+  <mat-menu
+    #templateMenu="matMenu"
+    class="model-template-menu"
+    aria-label="Model templates"
+    aria-describedby="model-template-menu-hint"
+  >
+    @for (template of store.templates; track template.id) {
+      @let isCurrent = template.id === store.currentTemplateId();
+      <button
+        class="template-item"
+        mat-menu-item
+        type="button"
+        role="menuitemradio"
+        [attr.aria-checked]="isCurrent"
+        (click)="templateRequested.emit(template.id)"
+      >
+        <mat-icon>{{ template.icon }}</mat-icon>
+        <span class="template-content">
+          <span class="template-text">
+            <span class="template-name">{{ template.name }}</span>
+            <span class="template-description">{{ template.description }}</span>
+          </span>
+          @if (isCurrent) {
+            <mat-icon class="template-check">check</mat-icon>
+          }
+        </span>
+      </button>
+    }
+    <p
+      id="model-template-menu-hint"
+      class="template-menu-hint"
+    >
+      Replaces the current model — undo brings it back.
+    </p>
+  </mat-menu>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="tool-group">
+    <button
+      matIconButton
+      type="button"
+      aria-label="Zoom out"
+      matTooltip="Zoom out"
+      (click)="viewportActionRequested.emit('zoom-out')"
+    >
+      <mat-icon>zoom_out</mat-icon>
+    </button>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Zoom in"
+      matTooltip="Zoom in"
+      (click)="viewportActionRequested.emit('zoom-in')"
+    >
+      <mat-icon>zoom_in</mat-icon>
+    </button>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Fit model to screen"
+      matTooltip="Fit to screen"
+      (click)="viewportActionRequested.emit('fit')"
+    >
+      <mat-icon>fit_screen</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="tool-group">
+    <button
+      matIconButton
+      type="button"
+      [attr.aria-label]="theme.current() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+      [matTooltip]="theme.current() === 'dark' ? 'Light theme' : 'Dark theme'"
+      (click)="theme.toggle()"
+    >
+      <mat-icon>{{ theme.current() === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Reset to the example model"
+      matTooltip="Reset to the example model"
+      (click)="resetRequested.emit()"
+    >
+      <mat-icon>restart_alt</mat-icon>
+    </button>
+  </div>
+</nav>
+
+<div
+  class="model-status"
+  role="status"
+  [attr.data-valid]="store.analysis().isValid"
+>
+  @if (store.analysis().isValid) {
+    <mat-icon class="status-icon">check_circle</mat-icon>
+    <span>Ready<span class="status-extra"> to train · <span class="status-params">{{ params() }}</span> params</span></span>
+  } @else {
+    <mat-icon class="status-icon">error</mat-icon>
+    <span>
+      {{ issueCount() }} {{ issueCount() === 1 ? 'issue' : 'issues' }}<span class="status-extra">
+        · <span class="status-params">{{ params() }}</span> params</span>
+    </span>
+  }
+</div>
+
+@if (isArranging()) {
+  <mat-progress-bar
+    class="arrange-progress"
+    mode="indeterminate"
+    aria-label="Arranging layers"
+  />
+}

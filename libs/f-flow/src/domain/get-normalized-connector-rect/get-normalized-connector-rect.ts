@@ -93,8 +93,11 @@ export class GetNormalizedConnectorRect implements IExecution<
   }
 
   private _resolveRawRadii(element: HTMLElement | SVGElement): [number, number, number, number] {
-    if (this._radiiRevision !== this._store.connectionsRevision) {
-      this._radiiRevision = this._store.connectionsRevision;
+    // Keyed to the geometry revision: connectionsRevision is bumped by the very
+    // emit that schedules each pass, so a cache keyed to it never survived into
+    // the next pass by construction.
+    if (this._radiiRevision !== this._store.nodesGeometryRevision) {
+      this._radiiRevision = this._store.nodesGeometryRevision;
       this._rawRadiiCache = new WeakMap();
     }
 
@@ -158,7 +161,12 @@ export class GetNormalizedConnectorRect implements IExecution<
   }
 
   private _normalizePosition(rect: IRoundedRect): IPoint {
-    return calculatePointerInFlow(rect, this._store.flowHost, this._transform);
+    return calculatePointerInFlow(
+      rect,
+      this._store.flowHost,
+      this._transform,
+      this._store.getFlowHostClientRect(),
+    );
   }
 
   private _unscaleSize(rect: IRoundedRect): ISize {

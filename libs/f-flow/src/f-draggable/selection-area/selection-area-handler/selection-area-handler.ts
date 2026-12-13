@@ -25,14 +25,11 @@ export class SelectionAreaHandler extends DragHandlerBase<unknown> {
   private readonly _mediator = inject(FMediator);
 
   private _canBeSelected: ICanBeSelectedElementAndRect[] = [];
-  private _selectedByMove: ISelectable[] = [];
+  private _intersectedByMove = new Set<ISelectable>();
+  private _hasClearedStaleMarks = false;
 
   private get _transform(): ITransformModel {
     return this._store.transform;
-  }
-
-  private get _canvasPosition(): IPoint {
-    return Point.fromPoint(this._transform.position).add(this._transform.scaledPosition);
   }
 
   private get _instance(): FSelectionAreaBase {
@@ -59,25 +56,77 @@ export class SelectionAreaHandler extends DragHandlerBase<unknown> {
     const width = Math.abs(difference.x);
     const height = Math.abs(difference.y);
 
-    const _selectionAreaRect = RectExtensions.initialize(point.x, point.y, width, height);
+    this._draw(RectExtensions.initialize(point.x, point.y, width, height));
 
-    this._draw(_selectionAreaRect);
-    this._selectedByMove = [];
-    this._canBeSelected.forEach((item) => {
-      item.element.unmarkAsSelected();
+    let hasChanges = this._clearStaleMarksOnFirstMove();
+    hasChanges = this._applyIntersectionChanges(point, width, height) || hasChanges;
 
-      const _itemRect = RectExtensions.addPoint(
-        RectExtensions.mult(item.fRect, this._transform.scale),
-        this._canvasPosition,
+    if (hasChanges) {
+      this._mediator.execute(new NotifyTransformChangedRequest());
+    }
+  }
+
+  /**
+   * Candidates are collected before the first move, so an item may still carry a
+   * selection mark that no longer corresponds to the drag session (it was filtered
+   * out of `selectedItems` but kept its DOM state). One pass clears those; afterwards
+   * the handler owns every mark it touches and can diff against its own set.
+   */
+  private _clearStaleMarksOnFirstMove(): boolean {
+    if (this._hasClearedStaleMarks) {
+      return false;
+    }
+    this._hasClearedStaleMarks = true;
+
+    let hasChanges = false;
+    for (const item of this._canBeSelected) {
+      if (item.element.isSelected()) {
+        item.element.unmarkAsSelected();
+        hasChanges = true;
+      }
+    }
+
+    return hasChanges;
+  }
+
+  /**
+   * Candidate rects are captured in flow coordinates once per drag, so each move maps
+   * the selection rect into flow space instead of mapping every candidate into screen
+   * space. Only items whose intersection state flipped get their DOM marks touched.
+   */
+  private _applyIntersectionChanges(point: IPoint, width: number, height: number): boolean {
+    const { scale, position, scaledPosition } = this._transform;
+    const canvasX = position.x + scaledPosition.x;
+    const canvasY = position.y + scaledPosition.y;
+    const left = (point.x - canvasX) / scale;
+    const top = (point.y - canvasY) / scale;
+    const right = (point.x + width - canvasX) / scale;
+    const bottom = (point.y + height - canvasY) / scale;
+
+    let hasChanges = false;
+    for (const item of this._canBeSelected) {
+      const rect = item.fRect;
+      const isIntersect = !(
+        rect.x + rect.width < left ||
+        right < rect.x ||
+        rect.y + rect.height < top ||
+        bottom < rect.y
       );
+      if (isIntersect === this._intersectedByMove.has(item.element)) {
+        continue;
+      }
 
-      const isIntersect = RectExtensions.intersectionWithRect(_itemRect, _selectionAreaRect);
+      hasChanges = true;
       if (isIntersect) {
         item.element.markAsSelected();
-        this._selectedByMove.push(item.element);
+        this._intersectedByMove.add(item.element);
+      } else {
+        item.element.unmarkAsSelected();
+        this._intersectedByMove.delete(item.element);
       }
-    });
-    this._mediator.execute(new NotifyTransformChangedRequest());
+    }
+
+    return hasChanges;
   }
 
   private _getMinimumPoint(point1: IPoint, point2: IPoint): IPoint {
@@ -86,8 +135,13 @@ export class SelectionAreaHandler extends DragHandlerBase<unknown> {
 
   public override onPointerUp(): void {
     this._hide();
-    this._dragSession.selectedItems.push(...this._selectedByMove);
-    if (this._selectedByMove.length > 0) {
+
+    const selected = this._canBeSelected
+      .filter((x) => this._intersectedByMove.has(x.element))
+      .map((x) => x.element);
+
+    this._dragSession.selectedItems.push(...selected);
+    if (selected.length > 0) {
       this._dragSession.isSelectedChanged = true;
     }
   }

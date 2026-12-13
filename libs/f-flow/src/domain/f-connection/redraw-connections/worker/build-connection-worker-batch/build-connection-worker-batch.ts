@@ -1,11 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { FMediator, IExecution } from '../../../../../_libs/f-mediator';
 import { IRoundedRect } from '../../../../../_libs/f-2d';
-import { FConnectionBase } from '../../../../../f-connection-v2';
+import { EFConnectionBehavior, FConnectionBase } from '../../../../../f-connection-v2';
 import {
   IConnectionWorkerBatch,
   IConnectionWorkerBatchItem,
   IConnectionWorkerPayloadItem,
+  IConnectionWorkerRect,
 } from '../../models';
 import { ResolveConnectionGeometryRequest } from '../../shared/resolve-connection-geometry';
 import { BuildConnectionWorkerPayloadItemRequest } from '../build-connection-worker-payload-item';
@@ -30,7 +31,14 @@ export class BuildConnectionWorkerBatch implements IExecution<
         continue;
       }
 
-      payload.push(item.payload);
+      // Items the worker runtime always answers with supported:false (rotated
+      // nodes, floating behavior over rounded corners) skip the structured-clone
+      // round trip entirely; the apply slice renders them on the main thread
+      // from the already-measured geometry, exactly as an unsupported result
+      // would have.
+      if (isWorkerComputableItem(item.payload)) {
+        payload.push(item.payload);
+      }
     }
 
     return { items, payload };
@@ -56,4 +64,25 @@ export class BuildConnectionWorkerBatch implements IExecution<
       ),
     };
   }
+}
+
+/** Mirrors the worker runtime's supported checks (`calculateItem`). */
+function isWorkerComputableItem(item: IConnectionWorkerPayloadItem): boolean {
+  if (item.behavior === EFConnectionBehavior.FIXED_CENTER) {
+    return true;
+  }
+
+  if (item.sourceRotation || item.targetRotation) {
+    return false;
+  }
+
+  if (item.behavior === EFConnectionBehavior.FLOATING) {
+    return !hasRoundedCorners(item.sourceRect) && !hasRoundedCorners(item.targetRect);
+  }
+
+  return item.behavior === EFConnectionBehavior.FIXED;
+}
+
+function hasRoundedCorners(rect: IConnectionWorkerRect): boolean {
+  return !!(rect.radius1 || rect.radius2 || rect.radius3 || rect.radius4);
 }

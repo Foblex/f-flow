@@ -10,6 +10,8 @@ export * from './f-channel';
 
 export * from './f-resize-channel';
 
+export * from './f-shared-resize-observer';
+
 export * from './types';
 
 export * from './f-channel-hub';

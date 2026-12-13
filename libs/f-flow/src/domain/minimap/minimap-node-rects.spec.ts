@@ -89,7 +89,7 @@ describe('MinimapNodeRects', () => {
     // No resize signal: the cached size stays.
     expect(rects.rectOf(node).width).toBe(60);
 
-    store.emitConnectionChanges();
+    store.bumpNodesGeometryRevision();
     rects.ensureFresh();
     expect(rects.rectOf(node).width).toBe(90);
   });

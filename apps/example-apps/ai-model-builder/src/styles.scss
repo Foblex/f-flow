@@ -1,0 +1,197 @@
+@use '@angular/material' as mat;
+@use '@foblex/flow/styles' as flow-theme;
+
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0');
+
+@include flow-theme.theme-tokens();
+
+f-flow {
+  @include flow-theme.connection($scoped: false);
+  @include flow-theme.connection-markers($scoped: false);
+  @include flow-theme.selection-area($scoped: false);
+}
+
+// Angular Material 3: system tokens (`--mat-sys-*`) follow `color-scheme`,
+// so the dark theme only flips `color-scheme` on the root.
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+        theme-type: color-scheme,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+:root[data-model-theme-dark] {
+  color-scheme: dark;
+}
+
+// What Material does not define: the layer families and the "ready" state.
+// Each family has a tone-40/80 color and a tone-90/30 container, like an M3 palette.
+:root {
+  --model-mono-font: 'Roboto Mono', 'SFMono-Regular', Menlo, monospace;
+
+  --model-success: light-dark(#146c2e, #88d990);
+  --model-success-container: light-dark(#c3efc5, #005320);
+  --model-on-success-container: light-dark(#002106, #a3f5aa);
+
+  --model-category-io: light-dark(#00658e, #84cfff);
+  --model-category-io-container: light-dark(#c7e7ff, #004c6c);
+  --model-category-core: light-dark(#4355b9, #bac3ff);
+  --model-category-core-container: light-dark(#dee0ff, #2a3c9f);
+  --model-category-convolution: light-dark(#7b4ab8, #ddb8ff);
+  --model-category-convolution-container: light-dark(#f0dbff, #5c2e98);
+  --model-category-normalization: light-dark(#006d3b, #7bdb9b);
+  --model-category-normalization-container: light-dark(#b6f2c7, #00522b);
+  --model-category-attention: light-dark(#a4006c, #ffb0d0);
+  --model-category-attention-container: light-dark(#ffd8e8, #7d0052);
+  --model-category-merge: light-dark(#994700, #ffb784);
+  --model-category-merge-container: light-dark(#ffdcc6, #743500);
+}
+
+// one family per layer type, shared by node cards, blocks, the palette and the inspector
+[data-category='io'] {
+  --layer-color: var(--model-category-io);
+  --layer-container: var(--model-category-io-container);
+}
+[data-category='core'] {
+  --layer-color: var(--model-category-core);
+  --layer-container: var(--model-category-core-container);
+}
+[data-category='convolution'] {
+  --layer-color: var(--model-category-convolution);
+  --layer-container: var(--model-category-convolution-container);
+}
+[data-category='normalization'] {
+  --layer-color: var(--model-category-normalization);
+  --layer-container: var(--model-category-normalization-container);
+}
+[data-category='attention'] {
+  --layer-color: var(--model-category-attention);
+  --layer-container: var(--model-category-attention-container);
+}
+[data-category='merge'] {
+  --layer-color: var(--model-category-merge);
+  --layer-container: var(--model-category-merge-container);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+  font: var(--mat-sys-body-medium);
+  -webkit-font-smoothing: antialiased;
+}
+
+.mat-icon {
+  font-family: 'Material Symbols Rounded';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.f-flow {
+  --ff-connection-color: var(--mat-sys-outline);
+  --ff-connection-hit-width: 16px;
+  --ff-connection-width: 2px;
+  --ff-marker-color: var(--mat-sys-outline);
+  // the library's own tokens switch on `.dark`, not on this app's theme: map them to Material
+  --ff-connection-selected-color: var(--mat-sys-primary);
+  --ff-connection-hover-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --ff-snap-connection-color: var(--mat-sys-outline);
+  // the Shift + drag rectangle
+  --ff-selection-area-color: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  --ff-selection-area-border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-surface-container);
+
+  // connection content is themed through the library tokens; `.tensor-chip` adds the typography
+  --ff-connection-content-color: var(--mat-sys-on-surface-variant);
+  --ff-connection-content-background-color: var(--mat-sys-surface-container-lowest);
+  --ff-connection-content-border-color: var(--mat-sys-outline-variant);
+  --ff-connection-content-border-color-selected: var(--mat-sys-primary);
+  --ff-connection-content-font-size: 11px;
+  --ff-connection-content-padding-x: 8px;
+  --ff-connection-content-padding-y: 2px;
+}
+
+.f-background circle {
+  fill: var(--mat-sys-outline-variant);
+}
+
+.f-connection.connection-blocked .f-connection-path {
+  stroke-dasharray: 5 6;
+}
+
+.f-node.f-dragging {
+  cursor: grabbing;
+}
+
+.f-selection-area {
+  border-radius: 4px;
+}
+
+.f-connection .tensor-chip {
+  border-radius: 8px;
+  font-family: var(--model-mono-font);
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+
+  &.empty {
+    border-style: dashed;
+  }
+}
+
+.f-minimap {
+  right: 16px;
+  bottom: 16px;
+  width: 168px;
+  height: 108px;
+  background: var(--mat-sys-surface-container-lowest);
+  border-radius: 12px;
+  box-shadow: var(--mat-sys-level1);
+  overflow: hidden;
+
+  .f-minimap-node {
+    fill: var(--mat-sys-outline-variant);
+  }
+
+  .f-minimap-node.f-selected {
+    fill: var(--mat-sys-primary);
+  }
+
+  .f-minimap-view {
+    fill: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+    stroke: var(--mat-sys-primary);
+  }
+
+  @media (max-width: 1100px) {
+    display: none;
+  }
+}
+
+.cdk-overlay-container {
+  z-index: 1000;
+}
+
+// the templates menu shows a name and a description per item; M3 menus otherwise cap at 280px
+.mat-mdc-menu-panel.model-template-menu {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+}

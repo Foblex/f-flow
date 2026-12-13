@@ -1,0 +1,244 @@
+@use '@angular/material' as mat;
+
+// A floating instrument strip, not a toolbar: the studio places it at the bottom centre.
+// On narrow screens it keeps one row and scrolls sideways.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 56px;
+  max-width: calc(100vw - 32px);
+  padding: 0 8px 0 16px;
+  overflow-x: auto;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-high);
+  border-radius: 28px;
+  box-shadow: var(
+    --circuit-float-shadow,
+    0 1px 3px light-dark(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.5)),
+    0 6px 16px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.35))
+  );
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+// the design's compact 44 × 26 switch with a plain handle; the label reads as a label
+.live-toggle {
+  flex: none;
+  margin-right: 8px;
+
+  @include mat.slide-toggle-overrides(
+    (
+      track-width: 44px,
+      track-height: 26px,
+      selected-handle-size: 20px,
+      unselected-handle-size: 14px,
+      pressed-handle-size: 22px,
+      selected-handle-horizontal-margin: 0 21px,
+      selected-pressed-handle-horizontal-margin: 0 20px,
+      unselected-handle-horizontal-margin: 0 6px,
+      unselected-pressed-handle-horizontal-margin: 0 2px,
+      label-text-font: var(--mat-sys-label-large-font),
+      label-text-size: var(--mat-sys-label-large-size),
+      label-text-weight: var(--mat-sys-label-large-weight),
+      label-text-line-height: var(--mat-sys-label-large-line-height),
+      label-text-tracking: var(--mat-sys-label-large-tracking),
+    )
+  );
+}
+
+.status {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-highest);
+  border-radius: 20px;
+  font: var(--mat-sys-label-large);
+  letter-spacing: var(--mat-sys-label-large-tracking);
+
+  &[data-tone='success'] {
+    color: var(--circuit-success);
+  }
+
+  &[data-tone='error'] {
+    color: var(--mat-sys-error);
+  }
+}
+
+.status-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  font-variation-settings: 'FILL' 1;
+}
+
+.readings {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.reading,
+.drawer-button-reading {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.reading {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+
+  // the bar keeps its width while the values change
+  .reading-value {
+    min-width: 7ch;
+  }
+}
+
+.drawer-button-reading {
+  align-items: flex-start;
+}
+
+.reading-label {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: 500 10px / 14px var(--mat-sys-label-small-font);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.reading-value {
+  margin: 0;
+  font: 600 14px / 20px var(--circuit-mono-font);
+  font-variant-numeric: tabular-nums;
+}
+
+// the text tone of the current colour: the wire tone is too light for 14-px text on paper
+.reading.is-current .reading-value {
+  color: var(--circuit-current-text, light-dark(#a33c00, #ffb74d));
+}
+
+// an outlined pill in on-surface ink, like the design's NETS button
+.drawer-button {
+  flex: none;
+  margin-left: 4px;
+
+  @include mat.button-overrides(
+    (
+      outlined-horizontal-padding: 14px,
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-label-text-color: var(--mat-sys-on-surface),
+      outlined-state-layer-color: var(--mat-sys-on-surface),
+      outlined-ripple-color: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent),
+    )
+  );
+}
+
+.drawer-button-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.issue-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+
+  &[data-tone='success'] {
+    color: var(--circuit-success);
+  }
+
+  &[data-tone='warning'] {
+    color: var(--mat-sys-tertiary);
+  }
+
+  &[data-tone='error'] {
+    color: var(--mat-sys-error);
+  }
+}
+
+.issue-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  font-variation-settings: 'FILL' 1;
+}
+
+.issue-count {
+  font: 600 14px / 20px var(--circuit-mono-font);
+  font-variant-numeric: tabular-nums;
+}
+
+// the design's 8px end padding: the arrow reaches past the 14px side padding
+.expand-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: -6px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 20px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+// Between 901 and 990 px the open part sheet leaves the bar less room than it needs, and
+// it would scroll its drawer button out of sight: tighter spacing and narrower value
+// slots keep everything in view (≈ 470 px instead of 578, with room for an issue count).
+@media (min-width: 901px) and (max-width: 990px) {
+  :host {
+    padding: 0 4px 0 10px;
+  }
+
+  .live-toggle {
+    margin-right: 4px;
+  }
+
+  .status {
+    padding: 0 8px;
+  }
+
+  .readings {
+    gap: 0;
+  }
+
+  .reading {
+    padding: 0 5px;
+
+    .reading-value {
+      min-width: 6ch;
+    }
+  }
+
+  .drawer-button {
+    @include mat.button-overrides(
+      (
+        outlined-horizontal-padding: 10px,
+      )
+    );
+  }
+
+  .drawer-button-content {
+    gap: 4px;
+  }
+}

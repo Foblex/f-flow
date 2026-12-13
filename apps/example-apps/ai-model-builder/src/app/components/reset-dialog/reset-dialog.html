@@ -1,0 +1,29 @@
+<div class="reset-dialog-icon">
+  <mat-icon>restart_alt</mat-icon>
+</div>
+
+<h2
+  mat-dialog-title
+  class="reset-dialog-title"
+>
+  Reset the model?
+</h2>
+
+<mat-dialog-content [id]="descriptionId">
+  The model goes back to the residual CNN template and the undo history is cleared.
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button
+    matButton
+    mat-dialog-close
+  >
+    Cancel
+  </button>
+  <button
+    matButton
+    [mat-dialog-close]="true"
+  >
+    Reset
+  </button>
+</mat-dialog-actions>

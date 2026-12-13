@@ -11,6 +11,8 @@ import {
 import { FComponentsStore } from '../../../f-storage';
 import { FConnectorBase } from '../../../f-connectors';
 import { ConnectionRedrawState, IConnectionRedrawSession } from './models';
+import { MinimapNodeRects } from '../../minimap/minimap-node-rects';
+import { ViewportCullingPartitioner } from './culling/viewport-culling-partitioner';
 import { CompleteConnectionRedrawRequest } from './pipeline/complete-connection-redraw';
 import { RunConnectionRedrawSliceRequest } from './pipeline/run-connection-redraw-slice';
 import { StartConnectionRedrawRequest } from './pipeline/start-connection-redraw';
@@ -53,6 +55,8 @@ describe('RedrawConnections', () => {
     configureDiTest({
       providers: [
         RedrawConnections,
+        ViewportCullingPartitioner,
+        MinimapNodeRects,
         valueProvider(FMediator, mediator),
         valueProvider(FComponentsStore, store),
         valueProvider(ConnectionRedrawState, state),
@@ -202,9 +206,8 @@ describe('RedrawConnections', () => {
       expect(slice?.connections.length).toBe(2);
     });
 
-    it('escalates to a full pass while the previous pass is still running', () => {
-      state.isPassCompleted = false;
-      store.emitConnectionChanges('node-a');
+    it('redraws connections dirtied by their own id', () => {
+      store.emitConnectionChanges(undefined, 'cd');
 
       execution.handle(new RedrawConnectionsRequest());
 
@@ -212,7 +215,17 @@ describe('RedrawConnections', () => {
         (request): request is RunConnectionRedrawSliceRequest =>
           request instanceof RunConnectionRedrawSliceRequest,
       );
-      expect(slice?.connections.length).toBe(2);
+      expect(slice?.connections.map((x) => x.fId())).toEqual(['cd']);
+    });
+
+    it('defers the pass and keeps the scope while the previous pass is still running', () => {
+      state.isPassCompleted = false;
+      store.emitConnectionChanges('node-a');
+
+      execution.handle(new RedrawConnectionsRequest());
+
+      expect(_getRequests().length).toBe(0);
+      expect(store.hasConnectionsDirtyScope()).toBeTrue();
     });
   });
 

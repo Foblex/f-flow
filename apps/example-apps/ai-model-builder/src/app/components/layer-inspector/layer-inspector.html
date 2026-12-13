@@ -1,0 +1,396 @@
+@if (header(); as header) {
+  <header class="inspector-header" [attr.data-category]="header.token">
+    <div class="inspector-heading">
+      <span class="inspector-overline">{{ header.overline }}</span>
+      <h2 class="inspector-title">{{ header.title }}</h2>
+    </div>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Close inspector"
+      (click)="closeRequested.emit()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <mat-tab-group
+    class="inspector-tabs"
+    mat-stretch-tabs
+    fitInkBarToContent
+    [selectedIndex]="tabIndex()"
+    (selectedIndexChange)="tabIndex.set($event)"
+  >
+    <mat-tab [label]="header.tab">
+      <div class="inspector-content">
+        @if (selection(); as selection) {
+          @let layer = selection.layer;
+          @let definition = selection.definition;
+          @let analysis = store.selectedAnalysis();
+          <section class="shape-card" aria-label="Tensor shapes">
+            <div class="shape">
+              <span class="shape-label">Input</span>
+              <code>{{ inputShapes(analysis?.inputShapes) }}</code>
+            </div>
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            <div class="shape">
+              <span class="shape-label">Output</span>
+              <code>{{ formatShape(analysis?.outputShape) }}</code>
+            </div>
+            <div class="shape-params">
+              <span>Parameters</span>
+              <code>{{ formatCount(analysis?.params ?? 0) }}</code>
+            </div>
+          </section>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Name</mat-label>
+            <input
+              matInput
+              type="text"
+              [value]="layer.label"
+              (change)="renameLayer($event)"
+            />
+          </mat-form-field>
+
+          @if (definition.fields.length) {
+            <section class="hyperparameters">
+              <h3 class="subheader">Hyperparameters</h3>
+              <div class="field-grid">
+                @for (field of definition.fields; track field.key) {
+                  @switch (field.kind) {
+                    @case ('number') {
+                      <mat-form-field
+                        class="number-field"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>{{ field.label }}</mat-label>
+                        <input
+                          matInput
+                          type="number"
+                          [attr.min]="field.min"
+                          [attr.max]="field.max ?? null"
+                          [attr.step]="field.step ?? 1"
+                          [value]="paramValue(field)"
+                          (change)="updateParam(field, $event)"
+                        />
+                        @if (field.hint) {
+                          <mat-hint>{{ field.hint }}</mat-hint>
+                        }
+                      </mat-form-field>
+                    }
+                    @case ('select') {
+                      @if (field.options.length <= maxSegmentedOptions) {
+                        <div class="segmented-field wide">
+                          <span class="segmented-label" aria-hidden="true">{{ field.label }}</span>
+                          <mat-button-toggle-group
+                            class="segmented"
+                            [attr.aria-label]="field.label"
+                            [value]="paramValue(field)"
+                            (change)="selectParam(field, $event.value)"
+                          >
+                            @for (option of field.options; track option) {
+                              <mat-button-toggle [value]="option">{{ option }}</mat-button-toggle>
+                            }
+                          </mat-button-toggle-group>
+                          @if (field.hint) {
+                            <span class="field-hint">{{ field.hint }}</span>
+                          }
+                        </div>
+                      } @else {
+                        <mat-form-field
+                          class="wide"
+                          appearance="outline"
+                          subscriptSizing="dynamic"
+                        >
+                          <mat-label>{{ field.label }}</mat-label>
+                          <mat-select
+                            [value]="paramValue(field)"
+                            (selectionChange)="selectParam(field, $event.value)"
+                          >
+                            @for (option of field.options; track option) {
+                              <mat-option [value]="option">{{ option }}</mat-option>
+                            }
+                          </mat-select>
+                          @if (field.hint) {
+                            <mat-hint>{{ field.hint }}</mat-hint>
+                          }
+                        </mat-form-field>
+                      }
+                    }
+                    @case ('shape') {
+                      <mat-form-field
+                        class="wide"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>{{ field.label }}</mat-label>
+                        <input
+                          matInput
+                          type="text"
+                          spellcheck="false"
+                          [value]="paramValue(field)"
+                          (change)="updateParam(field, $event)"
+                        />
+                        @if (field.hint) {
+                          <mat-hint>{{ field.hint }}</mat-hint>
+                        }
+                      </mat-form-field>
+                    }
+                  }
+                }
+              </div>
+            </section>
+          }
+
+          @if (analysis?.message; as message) {
+            <p class="note" [attr.data-status]="analysis?.status">
+              <mat-icon
+                aria-hidden="true"
+                [class.filled]="analysis?.status === 'error'"
+              >{{ analysis?.status === 'error' ? 'error' : analysis?.status === 'unused' ? 'link_off' : 'hourglass_empty' }}</mat-icon>
+              <span>{{ message }}</span>
+            </p>
+          }
+        } @else if (store.selectedLayers().length) {
+          @let layers = store.selectedLayers();
+          <section class="layer-list">
+            <h3 class="subheader">Selected layers</h3>
+            @for (layer of layers; track layer.id) {
+              @let layerAnalysis = store.analysis().layers.get(layer.id);
+              <button class="table-row" type="button" (click)="layerFocused.emit(layer.id)">
+                <span class="row-name">
+                  <span class="row-label">{{ layer.label }}</span>
+                  <span class="row-type">{{ layerTypeName(layer.type) }}</span>
+                </span>
+                <code class="row-shape">{{ formatShape(layerAnalysis?.outputShape) }}</code>
+                <span class="row-params">{{ formatCount(layerAnalysis?.params ?? 0) }}</span>
+              </button>
+            }
+          </section>
+
+          <p class="together">
+            Together · <strong>{{ formatCount(selectedLayersParams()) }}</strong> params
+          </p>
+
+          <p class="hint">
+            ⌘/Ctrl+click a layer to add or remove it, Shift+drag to select an area. Group them
+            into a block to move, name and count them together.
+          </p>
+        } @else if (blockSelection(); as selection) {
+          @let block = selection.block;
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Name</mat-label>
+            <input
+              matInput
+              type="text"
+              [value]="block.label"
+              (change)="renameBlock($event)"
+            />
+          </mat-form-field>
+
+          <div class="stat-tiles">
+            <div class="stat-tile">
+              <span class="stat-label">Layers</span>
+              <span class="stat-value">{{ selection.summary?.layers ?? 0 }}</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-label">Parameters</span>
+              <span class="stat-value">{{ formatCount(selection.summary?.params ?? 0) }}</span>
+            </div>
+          </div>
+
+          <section class="layer-list">
+            <h3 class="subheader">Layers in this block</h3>
+            @for (row of selection.layers; track row.id) {
+              <button
+                class="table-row"
+                type="button"
+                [attr.data-status]="row.status"
+                (click)="layerFocused.emit(row.id)"
+              >
+                <span class="row-name">
+                  <span class="row-label">{{ row.label }}</span>
+                  <span class="row-type">{{ row.typeName }}</span>
+                </span>
+                <code class="row-shape">{{ row.outputShape }}</code>
+                <span class="row-params">{{ formatCount(row.params) }}</span>
+              </button>
+            } @empty {
+              <p class="empty">Drop layers onto the block to add them.</p>
+            }
+          </section>
+
+          <p class="hint">Drag the block to move all of its layers. Drop a layer onto it to add the layer.</p>
+        }
+      </div>
+    </mat-tab>
+
+    <mat-tab label="Model summary">
+      <div class="inspector-content">
+        <ng-container [ngTemplateOutlet]="modelSummary" />
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+
+  @if (tabIndex() === 0) {
+    <footer class="inspector-footer">
+      @if (selection(); as selection) {
+        <button
+          matButton="text"
+          class="danger-button"
+          type="button"
+          (click)="deleteRequested.emit(selection.layer.id)"
+        >
+          <mat-icon>delete</mat-icon>
+          Delete layer
+        </button>
+      } @else if (store.selectedLayers().length) {
+        <button
+          matButton="text"
+          class="danger-button"
+          type="button"
+          (click)="selectionDeleteRequested.emit()"
+        >
+          <mat-icon>delete</mat-icon>
+          Delete {{ store.selectedLayers().length }} layers
+        </button>
+        <button
+          matButton="filled"
+          type="button"
+          aria-keyshortcuts="Meta+G Control+G"
+          (click)="groupRequested.emit()"
+        >
+          <mat-icon>folder</mat-icon>
+          Group into block
+          <kbd aria-hidden="true">⌘G</kbd>
+        </button>
+      } @else if (blockSelection(); as selection) {
+        <button
+          matButton="text"
+          class="danger-button"
+          type="button"
+          (click)="blockDeleteRequested.emit(selection.block.id)"
+        >
+          <mat-icon>delete</mat-icon>
+          Delete block
+        </button>
+        <button
+          matButton="outlined"
+          type="button"
+          (click)="ungroupRequested.emit(selection.block.id)"
+        >
+          <mat-icon>folder_off</mat-icon>
+          Ungroup
+        </button>
+      }
+    </footer>
+  }
+} @else {
+  <header class="inspector-header summary-header">
+    <div class="inspector-heading">
+      <span class="inspector-overline">Model summary</span>
+      <h2 class="inspector-title">{{ store.name() }}</h2>
+    </div>
+  </header>
+
+  <div class="inspector-scroll">
+    <div class="inspector-content">
+      <ng-container [ngTemplateOutlet]="modelSummary" />
+    </div>
+  </div>
+}
+
+<ng-template #modelSummary>
+  @let analysis = store.analysis();
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Model name</mat-label>
+    <input
+      matInput
+      type="text"
+      [value]="store.name()"
+      (change)="renameModel($event)"
+    />
+  </mat-form-field>
+
+  <div class="stat-tiles">
+    <div class="stat-tile">
+      <span class="stat-label">Layers</span>
+      <span class="stat-value">{{ analysis.order.length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Parameters</span>
+      <span class="stat-value">{{ formatCount(analysis.totalParams) }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Weights · float32</span>
+      <span class="stat-value">{{ memory() }}</span>
+    </div>
+    <div class="stat-tile status-tile" [attr.data-valid]="analysis.isValid">
+      <span class="stat-label">Status</span>
+      <span class="stat-value">
+        <mat-icon class="filled" aria-hidden="true">{{ analysis.isValid ? 'check_circle' : 'error' }}</mat-icon>
+        {{
+          analysis.isValid ? 'Ready' : analysis.issues.length + (analysis.issues.length === 1 ? ' issue' : ' issues')
+        }}
+      </span>
+    </div>
+  </div>
+
+  @if (analysis.issues.length) {
+    <section class="issues">
+      <h3 class="subheader">Issues</h3>
+      @for (issue of analysis.issues; track $index) {
+        <button
+          class="issue"
+          type="button"
+          [disabled]="!issue.nodeId"
+          (click)="issue.nodeId && layerFocused.emit(issue.nodeId)"
+        >
+          <mat-icon class="filled" aria-hidden="true">error</mat-icon>
+          <span>{{ issue.message }}</span>
+        </button>
+      }
+    </section>
+  }
+
+  <section class="layer-table">
+    <h3 class="subheader">Layers</h3>
+    <div class="table-head">
+      <span>Layer</span>
+      <span>Output</span>
+      <span>Params</span>
+    </div>
+    @for (entry of summaryTable(); track entry.key) {
+      @if (entry.kind === 'block') {
+        <div class="table-block" [attr.data-category]="entry.token">
+          <mat-icon aria-hidden="true">{{ entry.icon }}</mat-icon>
+          <span>{{ entry.label }}</span>
+        </div>
+      } @else {
+        <button
+          class="table-row"
+          type="button"
+          [class.nested]="entry.nested"
+          [attr.data-status]="entry.row.status"
+          (click)="layerFocused.emit(entry.row.id)"
+        >
+          <span class="row-name">
+            <span class="row-label">{{ entry.row.label }}</span>
+            <span class="row-type">{{ entry.row.typeName }}</span>
+          </span>
+          <code class="row-shape">{{ entry.row.outputShape }}</code>
+          <span class="row-params">{{ formatCount(entry.row.params) }}</span>
+        </button>
+      }
+    } @empty {
+      <p class="empty">Drag a layer from the palette to start.</p>
+    }
+  </section>
+
+  <p class="hint">
+    Select a layer to edit its hyperparameters. Select several (⌘/Ctrl+click or Shift+drag) to
+    group them into a block.
+  </p>
+</ng-template>

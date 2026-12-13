@@ -61,7 +61,12 @@ export class GetNormalizedElementRect implements IExecution<
   }
 
   private _normalizePosition(rect: IRect): IPoint {
-    return calculatePointerInFlow(rect, this._store.flowHost, this._transform);
+    return calculatePointerInFlow(
+      rect,
+      this._store.flowHost,
+      this._transform,
+      this._store.getFlowHostClientRect(),
+    );
   }
 
   private _unscaleSize(rect: IRect): ISize {

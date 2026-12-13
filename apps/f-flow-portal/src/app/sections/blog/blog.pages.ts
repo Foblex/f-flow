@@ -29,6 +29,25 @@ export const BLOG_PAGES: IPageDefinition[] = [
 
   // -------- Releases --------
   {
+    slug: 'foblex-flow-v19-5-0-node-transforms-less-work-per-frame-and-two-new-reference-apps',
+    text: 'v19.5.0',
+    group: 'Releases',
+    date: new Date('2026-12-13T12:00:00.000Z'),
+    seo: {
+      title:
+        'Foblex Flow v19.5.0: Node Transforms, Less Work per Frame, and Two New Reference Apps',
+      description:
+        'Foblex Flow v19.5 makes node geometry one model and one event: fNodeTransform carries position, size and rotation together, and fTransformsChanged reports every drag, resize, rotate and layout pass. The release also cuts per-frame work on large graphs, makes load events wait for auto layout, and adds the AI Model Builder and Circuit Studio reference apps.',
+      canonical:
+        'https://flow.foblex.com/blog/foblex-flow-v19-5-0-node-transforms-less-work-per-frame-and-two-new-reference-apps',
+      image: './previews/blog/foblex-flow-v19-5-0.png',
+      imageType: 'image/png',
+      imageWidth: 2000,
+      imageHeight: 1052,
+      ogType: 'article',
+    },
+  },
+  {
     slug: 'foblex-flow-v19-4-0-zero-dependencies-initial-view-and-faster-load-events',
     text: 'v19.4.0',
     group: 'Releases',

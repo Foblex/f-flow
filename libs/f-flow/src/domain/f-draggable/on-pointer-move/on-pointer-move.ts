@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { IExecution } from '../../../_libs/f-mediator';
 import { OnPointerMoveRequest } from './on-pointer-move-request';
 import { FDraggableDataContext } from '../../../f-draggable';
-import { IPoint, Point } from '../../../_libs/f-2d';
+import { IPoint, Point, PointExtensions } from '../../../_libs/f-2d';
 import { FComponentsStore } from '../../../f-storage';
 import { IPointerEvent } from '../../../f-draggable/infrastructure';
 
@@ -45,6 +45,10 @@ export class OnPointerMove implements IExecution<OnPointerMoveRequest, void> {
   }
 
   private _getPointerPositionInCanvas(event: IPointerEvent): Point {
-    return Point.fromPoint(event.getPosition()).elementTransform(this._hostElement);
+    const hostRect = this._dragContext.getHostClientRect(this._hostElement);
+
+    return Point.fromPoint(event.getPosition()).sub(
+      PointExtensions.initialize(hostRect.left, hostRect.top),
+    );
   }
 }

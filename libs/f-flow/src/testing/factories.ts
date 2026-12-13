@@ -1,5 +1,5 @@
 // eslint-disable-next-line max-classes-per-file
-import { IPoint, PointExtensions, TransformModelExtensions } from '../_libs/f-2d';
+import { IPoint, ISize, PointExtensions, TransformModelExtensions } from '../_libs/f-2d';
 import { EFConnectableSide, FConnectionBase } from '../f-connection-v2';
 import { FConnectorBase, FConnectorKind, FConnectorType } from '../f-connectors';
 import { FCanvasBase } from '../f-canvas';
@@ -223,7 +223,7 @@ class NodeFactoryBuilder {
       connectors: [] as FConnectorBase[],
       _position: this._position,
       _rotate: this._rotate,
-      _size: undefined,
+      _size: undefined as ISize | undefined,
       markAsSelected: selectable.markAsSelected,
       unmarkAsSelected: selectable.unmarkAsSelected,
       isSelected: selectable.isSelected,
@@ -232,6 +232,25 @@ class NodeFactoryBuilder {
       },
       refresh(): void {
         // No-op for tests.
+      },
+      transform: readonlySignal(undefined),
+      syncTransformModel(): void {
+        // No-op for tests: the factory node has no bound transform model.
+      },
+      applyPosition(position: IPoint): void {
+        this._position = position;
+      },
+      settledPosition(): IPoint {
+        return this._position;
+      },
+      currentTransform() {
+        return {
+          x: this._position.x,
+          y: this._position.y,
+          width: this._size?.width,
+          height: this._size?.height,
+          rotate: this._rotate,
+        };
       },
     };
 

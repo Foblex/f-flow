@@ -1,0 +1,30 @@
+@use '@angular/material' as mat;
+
+// Unencapsulated: every rule is scoped to the overlay pane this dialog opens in.
+.reset-dialog-panel {
+  @include mat.dialog-overrides(
+    (
+      container-color: var(--mat-sys-surface-container-high),
+      container-elevation-shadow: var(--mat-sys-level3),
+      // the icon above takes the top padding; 16px from the headline to the text
+      headline-padding: 2px 24px 15px,
+      actions-padding: 16px 24px 24px,
+    )
+  );
+
+  .reset-dialog-icon {
+    display: flex;
+    justify-content: center;
+    padding: 24px 24px 0;
+    color: var(--mat-sys-primary);
+
+    // MatIcon sizes its box only; the glyph follows the font size
+    .mat-icon {
+      font-size: 24px;
+    }
+  }
+
+  .reset-dialog-title {
+    text-align: center;
+  }
+}

@@ -1,0 +1,172 @@
+name: Publish packages to npm
+
+# Publishing a GitHub release builds the three packages at the release tag and publishes
+# them to npm: @foblex/flow, @foblex/flow-dagre-layout and @foblex/flow-elk-layout.
+#
+# Merge the release pull request before publishing the release. The run uses the workflow
+# file and the sources of the tagged commit: a tag on a commit without this file starts
+# nothing, and a tag on a commit with older package versions fails the version check.
+#
+# Authentication is npm trusted publishing (OIDC), so no token is stored in the repository.
+# Each of the three packages needs its own trusted publisher on npmjs.com (package Settings ->
+# Trusted Publisher -> GitHub Actions), all fields case-sensitive:
+#   Organization or user  Foblex
+#   Repository            f-flow
+#   Workflow filename     publish-packages.yml
+#   Environment name      empty (the job declares no environment)
+#   Allowed actions       `Allow npm publish` ticked (only `npm stage publish` is on by default)
+# npm does not check these values on save, and a new trusted publisher expires unless its
+# first successful publish happens within 2 days, so add the three shortly before a release.
+# When a trusted publisher does not match, the publish step fails with ENEEDAUTH, or with
+# E404 on the upload; the last step prints the reason npm logged.
+#
+# A rerun is safe: a package whose version is already on npm is skipped. To retry a release,
+# use "Re-run jobs" on the failed run, or run the workflow by hand with "Use workflow from"
+# set to the release tag, so that the npm provenance names the tag commit.
+#
+# A manual run is a dry run unless the box is unticked: it builds the ref chosen in "Use
+# workflow from" and packs without publishing. Run it from main to rehearse a release before
+# the GitHub release creates its tag.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, for example v19.5.0'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run: build and pack only (untick to publish for real)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # a GitHub pre-release is not published to npm
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing
+
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+
+    steps:
+      - name: Check the release tag
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$RELEASE_TAG' is not of the form vX.Y.Z"
+            exit 1
+          fi
+
+      # a release builds its tag; a dry run builds the ref chosen in "Use workflow from"
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.DRY_RUN == 'true' && github.ref || format('refs/tags/{0}', env.RELEASE_TAG) }}
+
+      # npm provenance records the commit of the run, so a real publish must run on the tag
+      - name: Check that the run is on the tag commit
+        if: env.DRY_RUN != 'true'
+        run: |
+          TAG_SHA="$(git rev-parse HEAD)"
+          if [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::The run is on $GITHUB_REF at $GITHUB_SHA, but $RELEASE_TAG is $TAG_SHA. Start it from the tag: Run workflow -> Use workflow from -> Tags -> $RELEASE_TAG"
+            exit 1
+          fi
+
+      - name: Use Node.js 22 to build
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check that the tag matches the package versions
+        run: |
+          npm run release:check
+          VERSION="$(node -p "require('./libs/f-flow/package.json').version")"
+          if [ "v$VERSION" != "$RELEASE_TAG" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match the package version $VERSION"
+            exit 1
+          fi
+
+      - name: Build packages
+        run: npm run build:packages
+
+      - name: Check the built packages
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          check() {
+            local dir="$1" expected="$2" actual
+            actual="$(node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version")"
+            if [ "$actual" != "$expected@$VERSION" ]; then
+              echo "::error::$dir contains $actual, expected $expected@$VERSION"
+              exit 1
+            fi
+          }
+          check dist/f-flow @foblex/flow
+          check dist/f-dagre-layout @foblex/flow-dagre-layout
+          check dist/f-elk-layout @foblex/flow-elk-layout
+
+      # trusted publishing needs npm 11.5.1 or later: Node 24 ships npm 11, Node 22 ships npm 10
+      - name: Use Node.js 24 to publish
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Check that npm supports trusted publishing
+        run: |
+          NPM_VERSION="$(npm --version)"
+          echo "npm $NPM_VERSION on node $(node --version)"
+          if ! node -e "const [a, b, c] = process.argv[1].split('.').map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)" "$NPM_VERSION"; then
+            echo "::error::npm $NPM_VERSION is older than 11.5.1, which trusted publishing needs"
+            exit 1
+          fi
+
+      - name: Publish to npm
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          publish() {
+            local dir="$1" name="$2" published
+            published="$(npm view "$name@$VERSION" version 2>/dev/null || true)"
+            if [ "$published" = "$VERSION" ]; then
+              echo "::notice::$name@$VERSION is already on npm, skipped"
+              echo "- \`$name@$VERSION\` was already on npm, skipped" >> "$GITHUB_STEP_SUMMARY"
+              return 0
+            fi
+            if [ "$DRY_RUN" = "true" ]; then
+              (cd "$dir" && npm publish --access public --dry-run)
+              echo "- \`$name@$VERSION\` packed in a dry run, not published" >> "$GITHUB_STEP_SUMMARY"
+            else
+              (cd "$dir" && npm publish --access public)
+              echo "- \`$name@$VERSION\` published" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          publish dist/f-flow @foblex/flow
+          publish dist/f-dagre-layout @foblex/flow-dagre-layout
+          publish dist/f-elk-layout @foblex/flow-elk-layout
+
+      # npm logs the result of the OIDC token exchange only at verbose level
+      - name: Show what npm logged about trusted publishing
+        if: always()
+        run: grep -h ' oidc ' "$HOME"/.npm/_logs/*.log || echo "no OIDC lines in the npm logs"

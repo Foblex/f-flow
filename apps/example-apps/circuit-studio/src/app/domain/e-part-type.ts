@@ -1,0 +1,15 @@
+export enum EPartType {
+  BATTERY = 'battery',
+  CURRENT_SOURCE = 'current-source',
+  GROUND = 'ground',
+  RESISTOR = 'resistor',
+  CAPACITOR = 'capacitor',
+  INDUCTOR = 'inductor',
+  SWITCH = 'switch',
+  FUSE = 'fuse',
+  DIODE = 'diode',
+  LED = 'led',
+  LAMP = 'lamp',
+  VOLTMETER = 'voltmeter',
+  AMMETER = 'ammeter',
+}

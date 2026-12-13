@@ -14,6 +14,7 @@ import {
 import { IRect, ISize, PointExtensions } from '../_libs/f-2d';
 import { NotifyTransformChangedRequest } from '../f-storage';
 import { F_NODE, FNodeBase } from './f-node-base';
+import { IFNodeTransform } from './i-f-node-transform';
 import { IHasHostElement } from '../i-has-host-element';
 import {
   AddNodeToStoreRequest,
@@ -56,18 +57,26 @@ export class FNodeDirective
     alias: 'fNodeParentId',
   });
 
+  /** @deprecated Bind the atomic `fNodeTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly position = model(PointExtensions.initialize(), {
     alias: 'fNodePosition',
   });
 
+  /** @deprecated Bind the atomic `fNodeTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly size = input<ISize | undefined>(undefined, {
     alias: 'fNodeSize',
   });
 
+  /** @deprecated Subscribe to `fNodeTransformChange` instead — it carries the full final geometry (position as `x`/`y`, size as `width`/`height`). Will be removed in v21. */
   public override sizeChange = output<IRect>({ alias: 'fNodeSizeChange' });
 
+  /** @deprecated Bind the atomic `fNodeTransform` model instead — one snapshot of position/size/rotate, written back after every gesture. Will be removed in v21. */
   public override readonly rotate = model(0, {
     alias: 'fNodeRotate',
+  });
+
+  public override readonly transform = model<IFNodeTransform | undefined>(undefined, {
+    alias: 'fNodeTransform',
   });
 
   public override readonly fConnectOnNode = input(true, {
@@ -106,6 +115,7 @@ export class FNodeDirective
     super.positionChanges();
     super.sizeChanges();
     super.rotateChanges();
+    super.transformChanges();
     super.parentChanges();
   }
 

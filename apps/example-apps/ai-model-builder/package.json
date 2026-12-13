@@ -1,0 +1,35 @@
+{
+  "name": "@foblex/example-ai-model-builder",
+  "private": true,
+  "description": "Standalone neural network designer example for Foblex Flow with the state plugin and NgRx Signal Store.",
+  "scripts": {
+    "dev": "npx nx serve ai-model-builder --configuration development",
+    "build": "npx nx build ai-model-builder",
+    "lint": "npx nx lint ai-model-builder"
+  },
+  "dependencies": {
+    "@angular/animations": "20.3.9",
+    "@angular/cdk": "20.2.7",
+    "@angular/common": "20.3.9",
+    "@angular/core": "20.3.9",
+    "@angular/material": "20.2.7",
+    "@angular/platform-browser": "20.3.9",
+    "@foblex/2d": "^1.2.1",
+    "@foblex/flow": "19.5.0",
+    "@foblex/flow-dagre-layout": "19.5.0",
+    "@foblex/utils": "1.1.1",
+    "@ngrx/signals": "^20.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "20.3.9",
+    "@angular/cli": "20.3.9",
+    "@angular/compiler-cli": "20.3.9",
+    "angular-eslint": "20.2.0",
+    "eslint": "^9.33.0",
+    "nx": "22.2.7",
+    "typescript": "~5.8.3"
+  }
+}

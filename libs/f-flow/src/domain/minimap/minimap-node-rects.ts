@@ -14,16 +14,26 @@ import { FNodeBase } from '../../f-node';
  * costs zero DOM reads per node, which is what previously forced the minimap
  * to bail out above `fNodeRenderLimit`.
  */
+interface ICachedNodeRect {
+  x: number;
+  y: number;
+  rotate: number;
+  width: number;
+  height: number;
+  rect: IRect;
+}
+
 @Injectable()
 export class MinimapNodeRects {
   private readonly _store = inject(FComponentsStore);
 
   private _sizes = new WeakMap<FNodeBase, ISize>();
   private _sizesRevision = -1;
+  private readonly _rects = new WeakMap<FNodeBase, ICachedNodeRect>();
 
   /** Drops stale cached sizes when any node resized since the last pass. */
   public ensureFresh(): void {
-    const revision = this._store.connectionsRevision;
+    const revision = this._store.nodesGeometryRevision;
     if (revision !== this._sizesRevision) {
       this._sizesRevision = revision;
       this._sizes = new WeakMap();
@@ -48,19 +58,44 @@ export class MinimapNodeRects {
     };
   }
 
-  /** Rotation-aware AABB of a node in flow coordinates. */
+  /**
+   * Rotation-aware AABB of a node in flow coordinates. The rect is memoized by
+   * its input values (position, rotation, size), so pan/zoom frames — where no
+   * node geometry changes — return the cached object with zero allocations.
+   * Callers treat the rect as read-only.
+   */
   public rectOf(node: FNodeBase): IRect {
     const size = this._sizeOf(node);
     const { x, y } = node._position;
+    const rotate = node._rotate;
 
-    if (!node._rotate) {
+    const cached = this._rects.get(node);
+    if (
+      cached &&
+      cached.x === x &&
+      cached.y === y &&
+      cached.rotate === rotate &&
+      cached.width === size.width &&
+      cached.height === size.height
+    ) {
+      return cached.rect;
+    }
+
+    const rect = this._computeRect(x, y, rotate, size);
+    this._rects.set(node, { x, y, rotate, width: size.width, height: size.height, rect });
+
+    return rect;
+  }
+
+  private _computeRect(x: number, y: number, rotate: number, size: ISize): IRect {
+    if (!rotate) {
       return RectExtensions.initialize(x, y, size.width, size.height);
     }
 
     // transform: translate(p) rotate(deg) spins the node around its center;
     // mirror that math so rotated nodes keep the same minimap footprint the
     // old getBoundingClientRect path produced.
-    const radians = (node._rotate * Math.PI) / 180;
+    const radians = (rotate * Math.PI) / 180;
     const cos = Math.abs(Math.cos(radians));
     const sin = Math.abs(Math.sin(radians));
     const width = size.width * cos + size.height * sin;

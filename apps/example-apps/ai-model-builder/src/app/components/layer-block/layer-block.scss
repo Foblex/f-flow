@@ -1,0 +1,153 @@
+@use '@angular/material' as mat;
+
+// `--layer-color` / `--layer-container` come from the global `[data-category]` rules.
+// The padding is part of the group's fitted size (`fIncludePadding`): the 48px top
+// padding is the header row (8px + a 40px icon button), inside `BLOCK_HEADER_SPACE`.
+:host {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  min-width: 260px;
+  min-height: 120px;
+  padding: 48px 20px 20px;
+  background: color-mix(in srgb, var(--layer-container) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--layer-color) 30%, transparent);
+  border-radius: 16px;
+  cursor: grab;
+  // the header adapts to the frame's width (a one-column block is ~264px wide)
+  container: block / inline-size;
+
+  // a block the user or a template named freely: neutral, told apart by its dashed outline
+  &.is-custom {
+    background: color-mix(in srgb, var(--mat-sys-surface-container-lowest) 60%, transparent);
+    border: 1px dashed var(--mat-sys-outline);
+  }
+
+  // the library puts `f-selected` on the `fGroup` host
+  &.f-selected {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.block-header {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  left: 12px;
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.block-tile {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--layer-color);
+  background: var(--layer-container);
+  border-radius: 8px;
+
+  .mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+// the name keeps its room; the stats give way first
+.block-label {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-label {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
+  white-space: nowrap;
+}
+
+.block-stats {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  letter-spacing: var(--mat-sys-label-medium-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// narrow frames: the dashed outline already says "custom", and the count is enough
+@container block (max-width: 360px) {
+  .custom-label,
+  .block-params {
+    display: none;
+  }
+}
+
+.block-issues {
+  display: inline-flex;
+  flex: none;
+  color: var(--mat-sys-error);
+
+  .mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    font-variation-settings: 'FILL' 1;
+  }
+}
+
+.block-menu-trigger {
+  @include mat.icon-button-overrides(
+    (
+      icon-size: 20px,
+    )
+  );
+
+  flex: none;
+
+  // `mat-icon` keeps its own 24px box; match it to the token
+  .mat-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// the menu sizes the icon box only; the glyph follows the font size
+.mat-mdc-menu-item .mat-icon {
+  font-size: 24px;
+}
+
+.danger-item {
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--mat-sys-error),
+      item-icon-color: var(--mat-sys-error),
+      item-hover-state-layer-color: color-mix(in srgb, var(--mat-sys-error) 8%, transparent),
+      item-focus-state-layer-color: color-mix(in srgb, var(--mat-sys-error) 10%, transparent),
+    )
+  );
+}

@@ -1,0 +1,69 @@
+// Icon-sized by default, like `mat-icon`; `board` and `hero` hosts get their size from
+// the consumer (the SVG keeps its aspect ratio inside).
+:host {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  line-height: 0;
+}
+
+// a blown fuse reads as an error wherever it is drawn
+:host(.is-blown) {
+  color: var(--mat-sys-error);
+}
+
+.symbol {
+  display: block;
+  width: 100%;
+  height: 100%;
+  // LED and lamp glows reach past the box
+  overflow: visible;
+}
+
+.symbol-dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.symbol-light {
+  stroke: none;
+}
+
+// a hairline edge parts every band from the body, whatever the two colours are
+.symbol-band {
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 0.5;
+}
+
+.symbol-light {
+  transition:
+    opacity 200ms ease,
+    fill-opacity 200ms ease;
+}
+
+.symbol-lamp-glow {
+  fill: var(--circuit-lamp);
+}
+
+.symbol-text {
+  fill: currentColor;
+  stroke: none;
+  font-family: var(--mat-sys-body-medium-font, Roboto), sans-serif;
+  text-anchor: middle;
+}
+
+.symbol-sign {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+// The meter letter stays upright on a turned part: `circuit-part` publishes its
+// rotation as `--circuit-part-rotate`.
+.symbol-letter {
+  font-size: 16px;
+  font-weight: 600;
+  transform: rotate(calc(-1 * var(--circuit-part-rotate, 0deg)));
+  transform-box: fill-box;
+  transform-origin: center;
+}

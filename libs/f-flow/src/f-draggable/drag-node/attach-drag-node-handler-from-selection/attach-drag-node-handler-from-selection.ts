@@ -3,11 +3,10 @@ import { AttachDragNodeHandlerFromSelectionRequest } from './attach-drag-node-ha
 import { FMediator, IExecution } from '../../../_libs/f-mediator';
 import { FComponentsStore } from '../../../f-storage';
 import { FDraggableDataContext } from '../../f-draggable-data-context';
-import { FNodeBase } from '../../../f-node';
+import { findNodeOrGroupContaining, FNodeBase } from '../../../f-node';
 import { AttachSourceConnectionDragHandlersToNodeRequest } from './attach-source-connection-drag-handlers-to-node';
 import { AttachTargetConnectionDragHandlersToNodeRequest } from './attach-target-connection-drag-handlers-to-node';
 import { GetDeepChildrenNodesAndGroupsRequest } from '../../../domain';
-import { flatMap } from '../../../_libs/f-utils';
 import { DragNodeConnectionHandlerBase } from '../drag-node-dependent-connection-handlers';
 import { DragNodeHandler, DragNodeItemHandler } from '../drag-node-handler';
 import { CreateDragNodeHierarchyRequest } from './create-drag-node-hierarchy';
@@ -63,7 +62,7 @@ export class AttachDragNodeHandlerFromSelection implements IExecution<
   }
 
   private _findNodeByHost(host: HTMLElement | SVGElement): FNodeBase | undefined {
-    return this._store.nodes.getAll().find((x) => x.isContains(host));
+    return findNodeOrGroupContaining(this._store, host);
   }
 
   private _withDeepChildren(nodes: FNodeBase[]): FNodeBase[] {
@@ -80,30 +79,34 @@ export class AttachDragNodeHandlerFromSelection implements IExecution<
     return result;
   }
 
-  private _collectSourceConnectorIds(nodes: FNodeBase[]): string[] {
-    return flatMap(nodes, (n) =>
+  private _collectSourceConnectorIds(nodes: FNodeBase[]): ReadonlySet<string> {
+    const nodeIds = new Set(nodes.map((x) => x.fId()));
+
+    return new Set(
       this._store.outputs
         .getAll()
-        .filter((x) => x.fNodeId === n.fId())
+        .filter((x) => nodeIds.has(x.fNodeId))
         .map((x) => x.fId()),
     );
   }
 
-  private _collectTargetConnectorIds(nodes: FNodeBase[]): string[] {
-    return flatMap(nodes, (n) =>
+  private _collectTargetConnectorIds(nodes: FNodeBase[]): ReadonlySet<string> {
+    const nodeIds = new Set(nodes.map((x) => x.fId()));
+
+    return new Set(
       this._store.inputs
         .getAll()
-        .filter((x) => x.fNodeId === n.fId())
+        .filter((x) => nodeIds.has(x.fNodeId))
         .map((x) => x.fId()),
     );
   }
 
   private _attachConnectionHandlers(
     participants: DragNodeItemHandler[],
-    selectedSourceConnectorIds: string[],
-    selectedTargetConnectorIds: string[],
+    selectedSourceConnectorIds: ReadonlySet<string>,
+    selectedTargetConnectorIds: ReadonlySet<string>,
   ): void {
-    const handlerPool: DragNodeConnectionHandlerBase[] = [];
+    const handlerPool = new Map<string, DragNodeConnectionHandlerBase>();
 
     for (const handler of participants) {
       // Source-side dragging depends on whether target side is inside selection

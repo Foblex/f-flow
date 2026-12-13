@@ -1,4 +1,5 @@
 import { AddNodeToStore } from './add-node-to-store';
+import { FSharedResizeObserver } from '../../reactivity';
 import { RemoveNodeFromStore } from './remove-node-from-store';
 import { UpdateNodeWhenStateOrSizeChanged } from './update-node-when-state-or-size-changed';
 import { CalculateNodesBoundingBox } from './calculate-nodes-bounding-box';
@@ -52,6 +53,8 @@ export const F_NODE_FEATURES = [
   fExecution(CalculateConnectorsConnectableSidesRequest, CalculateConnectorsConnectableSides),
 
   ConnectableSidesScheduler,
+
+  FSharedResizeObserver,
 
   fExecution(CalculateNodesBoundingBoxRequest, CalculateNodesBoundingBox),
 

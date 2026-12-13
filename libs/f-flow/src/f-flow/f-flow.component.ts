@@ -13,6 +13,7 @@ import {
   OnDestroy,
   OnInit,
   output,
+  untracked,
   ViewEncapsulation,
 } from '@angular/core';
 import { F_FLOW, FFlowBase } from './f-flow-base';
@@ -34,8 +35,10 @@ import {
   NotifyFullRenderedRequest,
   NotifyNodesRenderedRequest,
   QueueConnectionRedrawRequest,
+  FlushDeferredConnectionsRequest,
   RedrawConnectionsRequest,
   RemoveFlowFromStoreRequest,
+  RenderLifecycleState,
   RunDevDiagnosticsRequest,
   ResetRenderLifecycleRequest,
   SelectAllRequest,
@@ -51,13 +54,21 @@ import {
   FComponentsStore,
   F_STORAGE_PROVIDERS,
   ListenConnectionsChangesRequest,
+  ListenTransformChangesRequest,
 } from '../f-storage';
 import { BrowserService } from '../_libs/f-platform';
-import { afterNextPaint, FChannelHub, notifyOnStart, takeOne } from '../reactivity';
+import {
+  afterNextPaint,
+  debounceAnimationFrame,
+  FChannelHub,
+  notifyOnStart,
+  takeOne,
+} from '../reactivity';
 import { ConnectionBehaviourBuilder, ConnectionLineBuilder } from '../f-connection-v2';
 import { F_CACHE_OPTIONS } from '../f-cache';
 import { F_FLOW_CONFIG } from '../provide-f-flow';
 import { F_INITIAL_VIEW } from '../plugins/initial-view';
+import { F_VIEWPORT_CULLING } from '../plugins/viewport-culling';
 import { F_REFLOW_PROVIDERS } from '../plugins/layout/f-reflow-on-resize';
 import { FA11yAnnouncer, FA11yController } from '../plugins/a11y';
 import { FFlowStateController } from '../plugins/state';
@@ -103,6 +114,7 @@ const DEV_DIAGNOSTICS_SETTLE_MS = 120;
 export class FFlowComponent extends FFlowBase implements OnInit, AfterContentInit, OnDestroy {
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _mediator = inject(FMediator);
+  private readonly _renderLifecycle = inject(RenderLifecycleState);
   private readonly _browser = inject(BrowserService);
   private readonly _componentsStore = inject(FComponentsStore);
   private readonly _cache = inject(F_CACHE_OPTIONS);
@@ -124,6 +136,17 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
    * feature in both directions; left unbound, the provider decides.
    */
   public fInitialView = input<boolean | undefined, unknown>(undefined, {
+    transform: booleanAttribute,
+  });
+
+  /**
+   * Enables viewport culling without `provideFFlow(withViewportCulling())`: connection
+   * passes render only the connections whose endpoint nodes intersect the inflated
+   * viewport, deferring the rest until panning or zooming reveals them. When bound,
+   * the input takes priority over the provider feature in both directions; left
+   * unbound, the provider decides.
+   */
+  public fCulling = input<boolean | undefined, unknown>(undefined, {
     transform: booleanAttribute,
   });
 
@@ -150,6 +173,8 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     this._hideUntilInitialView();
     this._listenNodesChanges();
     this._listenConnectionsChanges();
+    this._listenCullingChanges();
+    this._listenTransformChangesForCulling();
     this._a11y.initialize();
     this._flowState.initialize();
     this._warnWhenHostHasNoHeight();
@@ -182,6 +207,36 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
       },
       { injector: this._injector },
     );
+  }
+
+  private readonly _isCullingProvided = inject(F_VIEWPORT_CULLING, { optional: true }) ?? false;
+
+  private _listenCullingChanges(): void {
+    effect(
+      () => {
+        // the input, when bound, overrides the provider feature; unbound, the provider decides
+        const isActive = this.fCulling() ?? this._isCullingProvided;
+        const wasActive = this._componentsStore.isViewportCullingEnabled;
+        this._componentsStore.isViewportCullingEnabled = isActive;
+        if (wasActive && !isActive) {
+          untracked(() => this._mediator.execute(new FlushDeferredConnectionsRequest(true)));
+        }
+      },
+      { injector: this._injector },
+    );
+  }
+
+  /** Flushes culled connections the transform just revealed, one check per frame. */
+  private _listenTransformChangesForCulling(): void {
+    this._mediator
+      .execute(new ListenTransformChangesRequest())
+      .pipe(debounceAnimationFrame())
+      .listen(this._destroyRef, () => {
+        if (!this._componentsStore.isViewportCullingEnabled) {
+          return;
+        }
+        this._mediator.execute(new FlushDeferredConnectionsRequest());
+      });
   }
 
   private _emptyBootstrapGraceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -238,6 +293,18 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     )
       .pipe(notifyOnStart(), afterNextPaint())
       .listen(this._destroyRef, () => this._runNodesPass());
+
+    // The pending-layout flag only matters to a lifecycle that has not latched:
+    // when it clears, the pass it held back has to run. Once latched, a layout
+    // pass redraws what it moved on its own — rerunning the nodes pass on every
+    // flip would add full-scope connection redraws to each relayout.
+    new FChannelHub(this._componentsStore.pendingLayoutChanges$)
+      .pipe(afterNextPaint())
+      .listen(this._destroyRef, () => {
+        if (!this._renderLifecycle.isNodesRendered) {
+          this._runNodesPass();
+        }
+      });
   }
 
   private _runNodesPass(): void {
@@ -250,6 +317,15 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
     }
 
     if (this._componentsStore.hasPendingProgressiveRender) {
+      return;
+    }
+
+    // The layout plugin still owes this flow a pass: latching the one-shot
+    // lifecycle now would emit fNodesRendered/fFullRendered for the pre-layout
+    // geometry, and a fit called from the handler would be wrong as soon as the
+    // layout moves the nodes. The flag has its own listener, which reruns this
+    // pass when it clears. A latched lifecycle is not held back by later passes.
+    if (this._componentsStore.hasPendingLayout && !this._renderLifecycle.isNodesRendered) {
       return;
     }
 
@@ -304,6 +380,19 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
       .execute(new ListenConnectionsChangesRequest())
       // .pipe(afterNextPaint()) // Removed: caused ~32ms lag on connection redraw. 1ms debounce from ListenConnectionsChanges is sufficient.
       .listen(this._destroyRef, () => {
+        // Plain bootstrap emits connections changes three times before nodes
+        // are rendered (registrations, the ResizeObserver burst, the nodes
+        // pass): measuring and rendering on the first two is duplicate work,
+        // so passes wait for the nodes pass's own full-scope emit. Progressive
+        // (fVirtualFor) mounting is exempt — its per-chunk passes are scoped
+        // to the chunk and keep connections appearing alongside their nodes.
+        if (
+          !this._renderLifecycle.isNodesRendered &&
+          !this._componentsStore.hasPendingProgressiveRender
+        ) {
+          return;
+        }
+
         if (this._mediator.execute(new IsDragStartedRequest())) {
           return;
         }
@@ -324,6 +413,10 @@ export class FFlowComponent extends FFlowBase implements OnInit, AfterContentIni
 
   public reset(): void {
     this._mediator.execute(new ResetRenderLifecycleRequest());
+    // re-run the nodes pass: connection passes wait for isNodesRendered, which
+    // the reset just cleared — without a node emit the gate would eat every
+    // later connection notify until an unrelated node change
+    this._componentsStore.emitNodeChanges();
   }
 
   public getNodesBoundingBox(): IRect | null {

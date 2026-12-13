@@ -1,0 +1,58 @@
+<header class="block-header">
+  <span class="block-tile">
+    <mat-icon>{{ kind().icon }}</mat-icon>
+  </span>
+  <strong class="block-label">{{ block().label }}</strong>
+  @if (isCustom()) {
+    <span class="custom-label">Custom</span>
+  }
+  <span
+    class="block-stats"
+    [title]="stats()"
+  >{{ layerCount() }}@if (summary()) {<span class="block-params"> · {{ paramCount() }} params</span>}</span>
+  @if (summary()?.hasIssues) {
+    <span
+      class="block-issues"
+      role="img"
+      aria-label="A layer in this block has an error"
+    >
+      <mat-icon>error</mat-icon>
+    </span>
+  }
+  <!-- `fDragBlocker`: pressing the button neither drags the block nor changes the selection -->
+  <button
+    matIconButton
+    fDragBlocker
+    class="block-menu-trigger"
+    type="button"
+    aria-label="Block actions"
+    [matMenuTriggerFor]="blockMenu"
+    [matMenuTriggerRestoreFocus]="false"
+  >
+    <mat-icon>more_vert</mat-icon>
+  </button>
+</header>
+
+<mat-menu
+  #blockMenu="matMenu"
+  xPosition="before"
+>
+  <button
+    mat-menu-item
+    type="button"
+    (click)="ungroupRequested.emit()"
+  >
+    <mat-icon>folder_off</mat-icon>
+    <span>Ungroup</span>
+  </button>
+  <mat-divider />
+  <button
+    mat-menu-item
+    class="danger-item"
+    type="button"
+    (click)="deleteRequested.emit()"
+  >
+    <mat-icon>delete</mat-icon>
+    <span>Delete with layers</span>
+  </button>
+</mat-menu>

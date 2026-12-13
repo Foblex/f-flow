@@ -1,4 +1,5 @@
 import { IPoint, IRect, IRoundedRect, RectExtensions } from '../../../_libs/f-2d';
+import { FComponentsStore } from '../../../f-storage';
 import { DragHandlerBase } from '../../infrastructure';
 import { EFResizeHandleType, FNodeBase } from '../../../f-node';
 import { FMediator } from '../../../_libs/f-mediator';
@@ -28,6 +29,7 @@ export class ResizeNodeHandler extends DragHandlerBase<FResizeNodeStartEventData
   }
 
   private readonly _mediator = inject(FMediator);
+  private readonly _store = inject(FComponentsStore);
   private readonly _reflowOrchestrator = inject(FReflowOrchestrator);
 
   private _baselineRect!: IRect;
@@ -39,6 +41,13 @@ export class ResizeNodeHandler extends DragHandlerBase<FResizeNodeStartEventData
   private _handleType!: EFResizeHandleType;
   private _nodeConnections: IResizeNodeConnectionHandlers = { source: [], target: [] };
   private _softParentConnections: IResizeNodeConnectionHandlers[] = [];
+  private _softParentBaselines: {
+    node: FNodeBase;
+    x: number;
+    y: number;
+    width?: number;
+    height?: number;
+  }[] = [];
 
   public initialize(nodeOrGroup: FNodeBase, handleType: EFResizeHandleType): void {
     this._nodeOrGroup = nodeOrGroup;
@@ -57,6 +66,16 @@ export class ResizeNodeHandler extends DragHandlerBase<FResizeNodeStartEventData
     this._baselineRect = this._readBaselineRect();
     this._constraints = this._buildConstraints(this._baselineRect);
     this._lastRect = this._baselineRect;
+    // soft parents are rewritten in place while the child resizes against
+    // their edge; remember their geometry so pointer-up can report the ones
+    // the gesture actually expanded
+    this._softParentBaselines = this._constraints.limits.softLimits.map((limit) => ({
+      node: limit.nodeOrGroup,
+      x: limit.nodeOrGroup._position.x,
+      y: limit.nodeOrGroup._position.y,
+      width: limit.nodeOrGroup._size?.width,
+      height: limit.nodeOrGroup._size?.height,
+    }));
   }
 
   public override onPointerMove(delta: IPoint): void {
@@ -81,10 +100,27 @@ export class ResizeNodeHandler extends DragHandlerBase<FResizeNodeStartEventData
     // position, and a permanent model/_position mismatch makes the reflow orchestrator
     // treat the node as mid-flight and silently skip it forever
     this._nodeOrGroup.position.set(this._nodeOrGroup._position);
+    this._store.fDraggable?.notifyTransformsChanged('resize', [
+      this._nodeOrGroup,
+      ...this._expandedSoftParents(),
+    ]);
 
     this._reflowOrchestrator.handleResize(this._nodeOrGroup, this._baselineRect);
 
     requestAnimationFrame(() => this._nodeOrGroup.refresh());
+  }
+
+  /** Soft parents whose geometry this gesture rewrote through the parent constraints. */
+  private _expandedSoftParents(): FNodeBase[] {
+    return this._softParentBaselines
+      .filter(
+        (p) =>
+          p.x !== p.node._position.x ||
+          p.y !== p.node._position.y ||
+          p.width !== p.node._size?.width ||
+          p.height !== p.node._size?.height,
+      )
+      .map((p) => p.node);
   }
 
   // --------------------------

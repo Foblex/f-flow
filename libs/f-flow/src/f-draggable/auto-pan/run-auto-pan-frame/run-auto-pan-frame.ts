@@ -71,7 +71,11 @@ export class RunAutoPanFrame implements IExecution<RunAutoPanFrameRequest, void>
   }
 
   private _getPointerPositionInCanvas(pointerPosition: IPoint): Point {
-    return Point.fromPoint(pointerPosition).elementTransform(this._store.flowHost);
+    const hostRect = this._dragContext.getHostClientRect(this._store.flowHost);
+
+    return Point.fromPoint(pointerPosition).sub(
+      PointExtensions.initialize(hostRect.left, hostRect.top),
+    );
   }
 
   private _canAutoPan(mode: TAutoPanMode | null): mode is TAutoPanMode {
@@ -100,7 +104,7 @@ export class RunAutoPanFrame implements IExecution<RunAutoPanFrameRequest, void>
 
     return calculateAutoPanDelta(
       pointerPosition,
-      flowHost.getBoundingClientRect(),
+      this._dragContext.getHostClientRect(flowHost),
       this._edgeThreshold(),
       this._speed(),
       this._acceleration(),

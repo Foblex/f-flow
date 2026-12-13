@@ -1,0 +1,145 @@
+<svg
+  class="symbol"
+  preserveAspectRatio="xMidYMid meet"
+  fill="none"
+  stroke="currentColor"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+  [attr.viewBox]="viewBox()"
+  [attr.stroke-width]="strokeWidth()"
+>
+  @if (variant() === 'icon') {
+  <!-- 24 × 24 rail glyphs: sources stand upright, the rest lie flat -->
+  @switch (type()) { @case (types.BATTERY) {
+  <path d="M12 2v7M5 9h14M8.5 13h7M12 13v9" />
+  } @case (types.CURRENT_SOURCE) {
+  <circle cx="12" cy="12" r="7" />
+  <path d="M12 16V8M9 11l3-3 3 3M12 2v3M12 19v3" />
+  } @case (types.GROUND) {
+  <path d="M12 3v9M5 12h14M8 16h8M10.5 20h3" />
+  } @case (types.RESISTOR) {
+  <path d="M1 12h5M18 12h5" />
+  <rect x="6" y="8.5" width="12" height="7" rx="0.5" />
+  } @case (types.CAPACITOR) {
+  <path d="M1 12h9M14 12h9M10 5v14M14 5v14" />
+  } @case (types.INDUCTOR) {
+  <path d="M1 13h3M20 13h3M4 13a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0" />
+  } @case (types.SWITCH) {
+  <path d="M1 14h5M18 14h5M6 14l11-6" />
+  <circle class="symbol-dot" cx="6" cy="14" r="1.2" />
+  <circle class="symbol-dot" cx="18" cy="14" r="1.2" />
+  } @case (types.FUSE) {
+  <path d="M1 12h22" />
+  <rect x="6" y="8.5" width="12" height="7" rx="0.5" />
+  } @case (types.DIODE) {
+  <path d="M1 12h7M16 12h7M8 6l8 6-8 6ZM16 6v12" />
+  } @case (types.LED) {
+  <path d="M1 14h6M15 14h8M7 8l8 6-8 6ZM15 8v12M14 5l3-3M18 6l3-3" />
+  } @case (types.LAMP) {
+  <circle cx="12" cy="12" r="7" />
+  <path d="M7 7l10 10M17 7 7 17M1 12h4M19 12h4" />
+  } @case (types.VOLTMETER) {
+  <circle cx="12" cy="12" r="8" />
+  <path d="M8.5 8.5 12 16l3.5-7.5" />
+  } @case (types.AMMETER) {
+  <circle cx="12" cy="12" r="8" />
+  <path d="M9 16l3-8 3 8M10.2 13h3.6" />
+  } } } @else {
+  <!-- the unrotated box: 120 × 40 with terminals at (0, 20) and (120, 20); ground 40 × 40 with its terminal at (20, 0) -->
+  @switch (type()) { @case (types.BATTERY) {
+  <!-- the long plate is +, on the left (terminal `p`) -->
+  <path d="M0 20 H52 M52 6 V34 M68 20 H120" />
+  <path d="M68 13 V27" [attr.stroke-width]="plateWidth()" />
+  <text class="symbol-text symbol-sign" x="42" y="14">+</text>
+  } @case (types.CURRENT_SOURCE) {
+  <!-- the arrow points to +: the current leaves the source there -->
+  <path d="M0 20 H42 M78 20 H120 M70 20 H50 M56 14 L50 20 L56 26" />
+  <circle cx="60" cy="20" r="18" />
+  } @case (types.GROUND) {
+  <path d="M20 0 V18 M6 18 H34 M11 25 H29 M16 32 H24" />
+  } @case (types.RESISTOR) {
+  <path d="M0 20 H30 M90 20 H120" />
+  <!-- with its colour code drawn, the body takes a physical colour, so every band shows on it -->
+  <rect
+    x="30"
+    y="10"
+    width="60"
+    height="20"
+    [attr.rx]="variant() === 'hero' ? 4 : 1"
+    [style.fill]="bands().length ? resistorBody : null"
+  />
+  @for (band of bands(); track $index) {
+  <rect
+    class="symbol-band"
+    y="10.7"
+    height="18.6"
+    [attr.x]="band.x"
+    [attr.width]="band.width"
+    [style.fill]="band.color"
+  />
+  } } @case (types.CAPACITOR) {
+  <path d="M0 20 H54 M66 20 H120 M54 4 V36 M66 4 V36" />
+  } @case (types.INDUCTOR) {
+  <path
+    d="M0 20 H24 M96 20 H120 M24 20 a9 9 0 0 1 18 0 a9 9 0 0 1 18 0 a9 9 0 0 1 18 0 a9 9 0 0 1 18 0"
+  />
+  } @case (types.SWITCH) {
+  <path d="M0 20 H33 M87 20 H120" />
+  <path [attr.d]="isClosed() ? 'M36 20 L82 15' : 'M36 20 L78 2'" />
+  <circle class="symbol-dot" cx="36" cy="20" r="3" />
+  <circle class="symbol-dot" cx="84" cy="20" r="3" />
+  } @case (types.FUSE) { @if (blown()) {
+  <!-- the element burnt through: two stubs bent apart -->
+  <path d="M0 20 H50 M70 20 H120 M50 20 L56 14 M70 20 L64 26" />
+  } @else {
+  <path d="M0 20 H120" />
+  }
+  <rect x="30" y="12" width="60" height="16" rx="1" />
+  } @case (types.DIODE) {
+  <path d="M0 20 H46 M74 20 H120 M46 6 L74 20 L46 34 Z M74 6 V34" />
+  } @case (types.LED) { @if (isLit()) {
+  <circle
+    class="symbol-light"
+    cx="60"
+    cy="20"
+    r="24"
+    [style.fill]="ledColor()"
+    [style.opacity]="ledGlowOpacity()"
+  />
+  <path
+    class="symbol-light"
+    d="M46 6 L74 20 L46 34 Z"
+    [style.fill]="ledColor()"
+    [style.fill-opacity]="ledFillOpacity()"
+  />
+  }
+  <path
+    d="M0 20 H46 M74 20 H120 M46 6 L74 20 L46 34 Z M74 6 V34 M79 9 L87 1 M83 1 H87 V5 M85 15 L93 7 M89 7 H93 V11"
+  />
+  } @case (types.LAMP) { @if (isLit()) {
+  <circle
+    class="symbol-light symbol-lamp-glow"
+    cx="60"
+    cy="20"
+    r="28"
+    [style.opacity]="lampGlowOpacity()"
+  />
+  }
+  <path d="M0 20 H42 M78 20 H120 M47.3 7.3 L72.7 32.7 M72.7 7.3 L47.3 32.7" />
+  <circle cx="60" cy="20" r="18" />
+  } @case (types.VOLTMETER) {
+  <path d="M0 20 H41 M79 20 H120" />
+  <circle cx="60" cy="20" r="19" />
+  <text class="symbol-text symbol-letter" x="60" y="25.7">V</text>
+  } @case (types.AMMETER) {
+  <path d="M0 20 H41 M79 20 H120" />
+  <circle cx="60" cy="20" r="19" />
+  <text class="symbol-text symbol-letter" x="60" y="25.7">A</text>
+  } }
+  <!-- meters: a + over the lead of the terminal the reading is taken from -->
+  @for (mark of plusMarks(); track mark.x) {
+  <text class="symbol-text symbol-sign" y="14" [attr.x]="mark.x">+</text>
+  } }
+</svg>

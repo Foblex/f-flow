@@ -63,7 +63,7 @@ export class FConnectionWaypoints extends FConnectionWaypointsBase implements On
   }
 
   private _notifyDataChanged(): void {
-    this._mediator.execute(new EmitConnectionsChangesRequest());
+    this._mediator.execute(EmitConnectionsChangesRequest.forConnection(this._connection.fId()));
   }
 
   protected remove(index: number, event: MouseEvent): void {

@@ -17,6 +17,18 @@ export class CompleteConnectionRedraw implements IExecution<CompleteConnectionRe
     }
 
     this._state.isPassCompleted = true;
+
+    // Emits that arrived while this pass was running were deferred instead of
+    // aborting it; flush them through the regular listener (so its drag and
+    // viewport-animation gates still apply) into one follow-up pass. Each
+    // follow-up takes the accumulated scope, so the chain ends as soon as no
+    // new emits arrive. Scheduled before completeConnectionsRender, whose
+    // rendered-notify runs user (fFullRendered) handlers inline — a throwing
+    // handler must not swallow the flush.
+    if (this._store.hasConnectionsDirtyScope()) {
+      this._store.notifyConnectionsChanges();
+    }
+
     this._store.completeConnectionsRender(session.connectionsRevision, session.nodesRevision);
   }
 }

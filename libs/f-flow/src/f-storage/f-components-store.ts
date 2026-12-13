@@ -18,6 +18,12 @@ import { FMagneticRectsBase } from '../plugins/snapping/f-magnetic-rects';
 import { FMinimapBase } from '../f-minimap';
 import { FAutoPanBase } from '../f-auto-pan';
 
+/** Accumulated redraw scope: connections touching `nodeIds` plus `connectionIds` themselves. */
+export interface IConnectionsDirtyScope {
+  nodeIds: ReadonlySet<string>;
+  connectionIds: ReadonlySet<string>;
+}
+
 @Injectable()
 export class FComponentsStore {
   public readonly transformChanges$ = new FChannel();
@@ -39,9 +45,15 @@ export class FComponentsStore {
    */
   public hasPendingNodesPassAfterDrag = false;
   private _nodesRevision = 0;
+  private _nodesGeometryRevision = 0;
 
   public readonly progressiveRenderChanges$ = new FChannel();
   private _pendingProgressiveRenderCount = 0;
+
+  public readonly pendingLayoutChanges$ = new FChannel();
+  private _hasPendingLayout = false;
+
+  private _flowHostClientRect: DOMRect | null = null;
 
   public get connectionsRevision(): number {
     return this._connectionsRevision;
@@ -59,8 +71,48 @@ export class FComponentsStore {
     return this._nodesRevision;
   }
 
+  /**
+   * Bumped when a node's rendered geometry genuinely changed (the per-node
+   * resize/state path), unlike `connectionsRevision`, which every emit bumps.
+   * Caches keyed to it survive redraw passes that moved nothing.
+   */
+  public get nodesGeometryRevision(): number {
+    return this._nodesGeometryRevision;
+  }
+
+  public bumpNodesGeometryRevision(): void {
+    this._nodesGeometryRevision++;
+  }
+
+  /**
+   * One layout read of the flow host per synchronous pass: connector and node
+   * measurements all need the host origin, and re-reading it per element makes
+   * each measurement a potential forced layout. The rect is held for the
+   * current task only — a microtask drops it, so a stale value cannot survive
+   * into a later frame.
+   */
+  public getFlowHostClientRect(): DOMRect {
+    if (!this._flowHostClientRect) {
+      this._flowHostClientRect = this.flowHost.getBoundingClientRect();
+      queueMicrotask(() => (this._flowHostClientRect = null));
+    }
+
+    return this._flowHostClientRect;
+  }
+
   public get hasPendingProgressiveRender(): boolean {
     return this._pendingProgressiveRenderCount > 0;
+  }
+
+  /**
+   * True while the layout plugin owes this flow a pass it has scheduled or is
+   * running (AUTO mode, or an explicit `relayout()`). Until that pass is
+   * applied the nodes pass does not latch the one-shot render lifecycle: a fit
+   * called from `(fFullRendered)` would measure the pre-layout graph and the
+   * layout would move the nodes afterwards (issue #344).
+   */
+  public get hasPendingLayout(): boolean {
+    return this._hasPendingLayout;
   }
 
   public get isViewportAnimating(): boolean {
@@ -98,6 +150,9 @@ export class FComponentsStore {
 
   public fDraggable: FDraggableBase | undefined;
 
+  /** Synced by `FFlowComponent` from the `fCulling` input / `withViewportCulling()`. */
+  public isViewportCullingEnabled = false;
+
   private _isNodesNotifyScheduled = false;
   private _isConnectionsNotifyScheduled = false;
 
@@ -122,19 +177,37 @@ export class FComponentsStore {
 
   /**
    * Node ids whose connections need a redraw; `null` means "everything".
-   * Only the single-node resize/state path narrows the scope — every other
-   * emitter keeps today's full-redraw semantics.
+   * Narrowed by the per-node resize/state path and, via `dirtyConnectionId`,
+   * by the per-connection emitters (input changes, add, content, waypoints) —
+   * an emitter that cannot name its change keeps full-redraw semantics.
    */
   private _dirtyConnectionNodeIds: Set<string> | null = null;
+  private _dirtyConnectionIds = new Set<string>();
 
-  public emitConnectionChanges(dirtyNodeId?: string): void {
-    if (dirtyNodeId === undefined) {
+  public emitConnectionChanges(dirtyNodeId?: string, dirtyConnectionId?: string): void {
+    if (dirtyNodeId === undefined && dirtyConnectionId === undefined) {
       this._dirtyConnectionNodeIds = null;
-    } else {
-      this._dirtyConnectionNodeIds?.add(dirtyNodeId);
+    } else if (this._dirtyConnectionNodeIds) {
+      // a pending full pass (null) already covers any narrower scope
+      if (dirtyNodeId !== undefined) {
+        this._dirtyConnectionNodeIds.add(dirtyNodeId);
+      }
+      if (dirtyConnectionId !== undefined) {
+        this._dirtyConnectionIds.add(dirtyConnectionId);
+      }
     }
 
     this._connectionsRevision++;
+    this.notifyConnectionsChanges();
+  }
+
+  /**
+   * Schedules one coalesced `connectionsChanges$` notification without touching
+   * the revision or the dirty scope. Besides the emit tail, the redraw
+   * completion hook uses it to flush a scope that accumulated while a pass was
+   * in flight — through the regular listener, so its drag/animation gates hold.
+   */
+  public notifyConnectionsChanges(): void {
     if (this._isConnectionsNotifyScheduled) {
       return;
     }
@@ -146,11 +219,22 @@ export class FComponentsStore {
   }
 
   /** Returns the accumulated scope and starts collecting a fresh one. */
-  public takeConnectionsDirtyScope(): ReadonlySet<string> | null {
-    const scope = this._dirtyConnectionNodeIds;
+  public takeConnectionsDirtyScope(): IConnectionsDirtyScope | null {
+    const nodeIds = this._dirtyConnectionNodeIds;
+    const connectionIds = this._dirtyConnectionIds;
     this._dirtyConnectionNodeIds = new Set();
+    this._dirtyConnectionIds = new Set();
 
-    return scope;
+    return nodeIds === null ? null : { nodeIds, connectionIds };
+  }
+
+  /** True when emits accumulated since the last take (a full-pass marker counts). */
+  public hasConnectionsDirtyScope(): boolean {
+    return (
+      this._dirtyConnectionNodeIds === null ||
+      this._dirtyConnectionNodeIds.size > 0 ||
+      this._dirtyConnectionIds.size > 0
+    );
   }
 
   public completeConnectionsRender(revision: number, nodesRevision: number): void {
@@ -179,6 +263,16 @@ export class FComponentsStore {
 
     this._pendingProgressiveRenderCount--;
     this.progressiveRenderChanges$.notify();
+  }
+
+  /** Owned by the layout controller; notifies only on a real change. */
+  public setPendingLayout(isPending: boolean): void {
+    if (this._hasPendingLayout === isPending) {
+      return;
+    }
+
+    this._hasPendingLayout = isPending;
+    this.pendingLayoutChanges$.notify();
   }
 
   public transformChanged(): void {

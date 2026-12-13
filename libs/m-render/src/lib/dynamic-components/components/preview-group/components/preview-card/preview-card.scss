@@ -11,7 +11,7 @@
 
 :host {
   --f-preview-card-radius: calc(var(--border-radius) + 2px);
-  --f-preview-card-media-radius: calc(var(--border-radius) - 2px);
+  --f-preview-card-media-radius: 0;
 
   position: relative;
   display: block;
@@ -25,13 +25,17 @@
   user-select: none;
   isolation: isolate;
 
+  @media (min-width: 959px) {
+    padding: 10px;
+  }
+
   &::before {
     position: absolute;
     inset: 0;
     border: 1px solid var(--alpha-12);
     border-radius: inherit;
     background-color: var(--background-color);
-    content: "";
+    content: '';
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease,
@@ -112,6 +116,11 @@
     letter-spacing: -0.01em;
     text-transform: none;
     @include two-lines-ellipsis();
+
+    @media (min-width: 959px) {
+      font-size: 15px;
+      line-height: 18px;
+    }
   }
 
   .description {
@@ -120,9 +129,18 @@
     line-height: 24px;
     color: var(--secondary-text);
     @include two-lines-ellipsis();
+
+    @media (min-width: 959px) {
+      font-size: 13px;
+      line-height: 18px;
+    }
   }
 
   @media (min-width: 640px) {
     width: calc((100% - 24px) / 2);
+  }
+
+  @media (min-width: 959px) {
+    width: calc((100% - 32px) / 3);
   }
 }

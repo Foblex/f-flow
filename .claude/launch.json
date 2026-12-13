@@ -29,6 +29,18 @@
       "port": 4301
     },
     {
+      "name": "ai-model-builder",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["nx", "serve", "ai-model-builder"],
+      "port": 4307
+    },
+    {
+      "name": "circuit-studio",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["nx", "serve", "circuit-studio"],
+      "port": 4308
+    },
+    {
       "name": "call-center",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["nx", "serve", "call-center"],
