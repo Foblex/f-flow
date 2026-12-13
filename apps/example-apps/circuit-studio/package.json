@@ -15,7 +15,7 @@
     "@angular/material": "20.2.7",
     "@angular/platform-browser": "20.3.9",
     "@foblex/2d": "^1.2.1",
-    "@foblex/flow": "19.4.0",
+    "@foblex/flow": "19.5.0",
     "@foblex/utils": "1.1.1",
     "@ngrx/signals": "^20.0.0",
     "rxjs": "~7.8.0",
