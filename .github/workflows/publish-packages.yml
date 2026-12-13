@@ -13,12 +13,16 @@ name: Publish packages to npm
 #   Organization or user  Foblex
 #   Repository            f-flow
 #   Workflow filename     publish-packages.yml
-#   Environment name      empty (the job declares no environment)
+#   Environment name      empty (the jobs declare no environment)
 #   Allowed actions       `Allow npm publish` ticked (only `npm stage publish` is on by default)
 # npm does not check these values on save, and a new trusted publisher expires unless its
 # first successful publish happens within 2 days, so add the three shortly before a release.
 # When a trusted publisher does not match, the publish step fails with ENEEDAUTH, or with
 # E404 on the upload; the last step prints the reason npm logged.
+#
+# The work is split in two jobs. `build` installs the dependencies, builds and packs the
+# tarballs; it cannot publish. `publish` holds the npm publishing identity and only uploads
+# those tarballs: it runs no code from the repository or its dependencies.
 #
 # A rerun is safe: a package whose version is already on npm is skipped. To retry a release,
 # use "Re-run jobs" on the failed run, or run the workflow by hand with "Use workflow from"
@@ -49,8 +53,12 @@ concurrency:
   group: publish-packages
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+
 jobs:
-  publish:
+  build:
     # a GitHub pre-release is not published to npm
     if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
 
@@ -59,11 +67,6 @@ jobs:
 
     permissions:
       contents: read
-      id-token: write # npm trusted publishing
-
-    env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
 
     steps:
       - name: Check the release tag
@@ -89,11 +92,10 @@ jobs:
             exit 1
           fi
 
-      - name: Use Node.js 22 to build
+      - name: Use Node.js 22
         uses: actions/setup-node@v6
         with:
           node-version: 22
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
 
       - name: Install dependencies
@@ -111,23 +113,50 @@ jobs:
       - name: Build packages
         run: npm run build:packages
 
-      - name: Check the built packages
+      - name: Pack the built packages
         run: |
           VERSION="${RELEASE_TAG#v}"
-          check() {
+          mkdir tarballs
+          pack() {
             local dir="$1" expected="$2" actual
             actual="$(node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version")"
             if [ "$actual" != "$expected@$VERSION" ]; then
               echo "::error::$dir contains $actual, expected $expected@$VERSION"
               exit 1
             fi
+            (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/tarballs")
           }
-          check dist/f-flow @foblex/flow
-          check dist/f-dagre-layout @foblex/flow-dagre-layout
-          check dist/f-elk-layout @foblex/flow-elk-layout
+          pack dist/f-flow @foblex/flow
+          pack dist/f-dagre-layout @foblex/flow-dagre-layout
+          pack dist/f-elk-layout @foblex/flow-elk-layout
+          ls -l tarballs
+
+      - name: Upload the tarballs
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      id-token: write # npm trusted publishing
+
+    steps:
+      - name: Download the tarballs
+        uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: tarballs
 
       # trusted publishing needs npm 11.5.1 or later: Node 24 ships npm 11, Node 22 ships npm 10
-      - name: Use Node.js 24 to publish
+      - name: Use Node.js 24
         uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -147,7 +176,11 @@ jobs:
         run: |
           VERSION="${RELEASE_TAG#v}"
           publish() {
-            local dir="$1" name="$2" published
+            local tarball="./tarballs/$1" name="$2" published
+            if [ ! -f "$tarball" ]; then
+              echo "::error::$tarball is missing from the build artifact"
+              exit 1
+            fi
             published="$(npm view "$name@$VERSION" version 2>/dev/null || true)"
             if [ "$published" = "$VERSION" ]; then
               echo "::notice::$name@$VERSION is already on npm, skipped"
@@ -155,16 +188,16 @@ jobs:
               return 0
             fi
             if [ "$DRY_RUN" = "true" ]; then
-              (cd "$dir" && npm publish --access public --dry-run)
+              npm publish "$tarball" --access public --dry-run
               echo "- \`$name@$VERSION\` packed in a dry run, not published" >> "$GITHUB_STEP_SUMMARY"
             else
-              (cd "$dir" && npm publish --access public)
+              npm publish "$tarball" --access public
               echo "- \`$name@$VERSION\` published" >> "$GITHUB_STEP_SUMMARY"
             fi
           }
-          publish dist/f-flow @foblex/flow
-          publish dist/f-dagre-layout @foblex/flow-dagre-layout
-          publish dist/f-elk-layout @foblex/flow-elk-layout
+          publish "foblex-flow-$VERSION.tgz" @foblex/flow
+          publish "foblex-flow-dagre-layout-$VERSION.tgz" @foblex/flow-dagre-layout
+          publish "foblex-flow-elk-layout-$VERSION.tgz" @foblex/flow-elk-layout
 
       # npm logs the result of the OIDC token exchange only at verbose level
       - name: Show what npm logged about trusted publishing
