@@ -22,7 +22,8 @@ name: Publish packages to npm
 #
 # The work is split in two jobs. `build` installs the dependencies, builds and packs the
 # tarballs; it cannot publish. `publish` holds the npm publishing identity and only uploads
-# those tarballs: it runs no code from the repository or its dependencies.
+# those tarballs: it runs no code from the repository or its dependencies, and it checks
+# the manifest of every tarball before npm reads it.
 #
 # A rerun is safe: a package whose version is already on npm is skipped. To retry a release,
 # use "Re-run jobs" on the failed run, or run the workflow by hand with "Use workflow from"
@@ -181,6 +182,21 @@ jobs:
               echo "::error::$tarball is missing from the build artifact"
               exit 1
             fi
+            # the tarball comes from the build job, and npm applies every key of the publishConfig
+            # in its manifest as npm config (registry, proxy, strict-ssl), so the tarball must hold
+            # a single manifest with the expected name and version and no publishConfig
+            if [ "$(tar -tzf "$tarball" | grep -cE '(^|/)package\.json$')" != "1" ]; then
+              echo "::error::$tarball must contain exactly one package.json"
+              exit 1
+            fi
+            if ! tar -xzOf "$tarball" package/package.json | node -e "
+              const p = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+              const [name, version] = process.argv.slice(1);
+              process.exit(p.name === name && p.version === version && !('publishConfig' in p) ? 0 : 1);
+            " "$name" "$VERSION"; then
+              echo "::error::$tarball must be $name@$VERSION and must not set publishConfig"
+              exit 1
+            fi
             published="$(npm view "$name@$VERSION" version 2>/dev/null || true)"
             if [ "$published" = "$VERSION" ]; then
               echo "::notice::$name@$VERSION is already on npm, skipped"
@@ -191,7 +207,9 @@ jobs:
               npm publish "$tarball" --access public --dry-run
               echo "- \`$name@$VERSION\` packed in a dry run, not published" >> "$GITHUB_STEP_SUMMARY"
             else
-              npm publish "$tarball" --access public
+              # explicit, so that npm signs the provenance before the upload or fails; left to
+              # trusted publishing alone it is skipped silently when a registry lookup fails
+              npm publish "$tarball" --access public --provenance
               echo "- \`$name@$VERSION\` published" >> "$GITHUB_STEP_SUMMARY"
             fi
           }
