@@ -43,6 +43,7 @@ No benchmark figures are published for this release: none of these changes has b
 - **groups:** a parent with `fAutoExpandOnChildHit` that a child resize grew used to be reported nowhere. It is now included in the `'resize'` event and written to the parent's transform model (the deprecated `fNodeSizeChange` / `fGroupSizeChange` still do not fire for it). Known limit: a parent without an explicit size is listed on any resize of a child inside it and receives an explicit width and height. Parents expanded by a drag are included in the `'drag'` event and, with `withFlowState()`, recorded in the same undo step as the move.
 - **connections:** a connection change made while a drag is in progress (a changed input, content or waypoints, an added or removed connection, `redraw()`) is now redrawn when the drag ends; before, it stayed undrawn until some later change.
 - **connections:** a connection that throws while its path is being rendered no longer stops the rest of the pass — it is skipped and the remaining connections still render. The error is not rethrown or logged, so a failing custom connection builder now shows up as a missing line rather than a console error.
+- **layout packages:** `@foblex/flow-dagre-layout` and `@foblex/flow-elk-layout` now ship a `LICENSE` file, like the main package. It was missing from the published packages, so their license text was left out of the `3rdpartylicenses.txt` that Angular generates for production builds ([#345](https://github.com/Foblex/f-flow/issues/345)). Thanks @JakobDev.
 
 ### Deprecations
 
