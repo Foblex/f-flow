@@ -13,6 +13,21 @@ interface IChainPushEntry {
   toRect: IRect;
 }
 
+function computeAxisPush(
+  moverStart: number,
+  moverSize: number,
+  targetStart: number,
+  targetSize: number,
+  spacing: number,
+): number {
+  const moverEnd = moverStart + moverSize;
+  const targetEnd = targetStart + targetSize;
+  if (!(moverEnd + spacing > targetStart && moverStart < targetEnd)) return 0;
+  if (moverStart < targetStart) return moverEnd + spacing - targetStart;
+
+  return moverStart - targetEnd - spacing;
+}
+
 /**
  * CHAIN_PUSH collision: when a shifting candidate would collide with a
  * non-shifting pool member, the colliding node is *included* in the
@@ -114,29 +129,11 @@ export class ChainPushCollisionResolver implements IFReflowCollisionResolver {
     let dy = 0;
 
     if (this._overlapsX(mover, target)) {
-      const moverBottom = mover.y + mover.height;
-      const targetBottom = target.y + target.height;
-      if (moverBottom + spacing.vertical > target.y && mover.y < targetBottom) {
-        if (mover.y < target.y) {
-          // mover is above target → push target down
-          dy = moverBottom + spacing.vertical - target.y;
-        } else {
-          // mover is below target → push target up
-          dy = mover.y - targetBottom - spacing.vertical;
-        }
-      }
+      dy = computeAxisPush(mover.y, mover.height, target.y, target.height, spacing.vertical);
     }
 
     if (this._overlapsY(mover, target)) {
-      const moverRight = mover.x + mover.width;
-      const targetRight = target.x + target.width;
-      if (moverRight + spacing.horizontal > target.x && mover.x < targetRight) {
-        if (mover.x < target.x) {
-          dx = moverRight + spacing.horizontal - target.x;
-        } else {
-          dx = mover.x - targetRight - spacing.horizontal;
-        }
-      }
+      dx = computeAxisPush(mover.x, mover.width, target.x, target.width, spacing.horizontal);
     }
 
     if (dx === 0 && dy === 0) return null;

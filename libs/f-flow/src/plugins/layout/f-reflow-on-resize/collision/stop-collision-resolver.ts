@@ -6,6 +6,30 @@ import {
   IReflowResolvedShift,
 } from './i-f-reflow-collision-resolver';
 
+function clampObstacleShift(
+  rectStart: number,
+  rectSize: number,
+  obsStart: number,
+  obsSize: number,
+  shift: number,
+  spacing: number,
+  positive: boolean,
+): number {
+  if (positive) {
+    if (obsStart < rectStart + rectSize) return shift;
+    const maxForThis = Math.max(0, obsStart - (rectStart + rectSize) - spacing);
+    if (maxForThis < shift) return maxForThis;
+
+    return shift;
+  }
+
+  if (obsStart + obsSize > rectStart) return shift;
+  const minForThis = Math.min(0, -(rectStart - (obsStart + obsSize) - spacing));
+  if (minForThis > shift) return minForThis;
+
+  return shift;
+}
+
 /**
  * STOP collision: a candidate shifts in its requested direction up to the
  * point where its post-shift rect would violate the configured spacing
@@ -86,29 +110,14 @@ export class StopCollisionResolver implements IFReflowCollisionResolver {
     obstacles: IRect[],
     spacing: number,
   ): number {
-    if (dy > 0) {
-      let maxDy = dy;
-      for (const obs of obstacles) {
-        if (!this._overlapsOnX(rect, obs)) continue;
-        if (obs.y < rect.y + rect.height) continue;
-        const availableGap = obs.y - (rect.y + rect.height);
-        const maxForThis = Math.max(0, availableGap - spacing);
-        if (maxForThis < maxDy) maxDy = maxForThis;
-      }
-
-      return maxDy;
-    }
-
-    let minDy = dy;
+    const positive = dy > 0;
+    let shift = dy;
     for (const obs of obstacles) {
       if (!this._overlapsOnX(rect, obs)) continue;
-      if (obs.y + obs.height > rect.y) continue;
-      const availableGap = rect.y - (obs.y + obs.height);
-      const minForThis = Math.min(0, -(availableGap - spacing));
-      if (minForThis > minDy) minDy = minForThis;
+      shift = clampObstacleShift(rect.y, rect.height, obs.y, obs.height, shift, spacing, positive);
     }
 
-    return minDy;
+    return shift;
   }
 
   private _clampHorizontalShift(
@@ -117,29 +126,14 @@ export class StopCollisionResolver implements IFReflowCollisionResolver {
     obstacles: IRect[],
     spacing: number,
   ): number {
-    if (dx > 0) {
-      let maxDx = dx;
-      for (const obs of obstacles) {
-        if (!this._overlapsOnY(rect, obs)) continue;
-        if (obs.x < rect.x + rect.width) continue;
-        const availableGap = obs.x - (rect.x + rect.width);
-        const maxForThis = Math.max(0, availableGap - spacing);
-        if (maxForThis < maxDx) maxDx = maxForThis;
-      }
-
-      return maxDx;
-    }
-
-    let minDx = dx;
+    const positive = dx > 0;
+    let shift = dx;
     for (const obs of obstacles) {
       if (!this._overlapsOnY(rect, obs)) continue;
-      if (obs.x + obs.width > rect.x) continue;
-      const availableGap = rect.x - (obs.x + obs.width);
-      const minForThis = Math.min(0, -(availableGap - spacing));
-      if (minForThis > minDx) minDx = minForThis;
+      shift = clampObstacleShift(rect.x, rect.width, obs.x, obs.width, shift, spacing, positive);
     }
 
-    return minDx;
+    return shift;
   }
 
   private _overlapsOnX(a: IRect, b: IRect): boolean {
